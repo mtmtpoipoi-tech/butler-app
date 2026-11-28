@@ -124,10 +124,12 @@ const getJrLineByLocation = (locName: string): string => {
   return 'JR周辺路線';
 };
 
-// 🔔 重厚な柱時計・教会の鐘の音（ゴーン、ゴーン、ゴーン）を合成して鳴らす関数
+// 🔔 柔らかめで温かみのある柱時計の鐘（ゴーン……ゴーン……ゴーン……）を3回響かせる関数
 const playGrandfatherClockChime = (count = 3) => {
   if (typeof window === 'undefined') return;
-  const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+  const AudioCtx =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
   if (!AudioCtx) return;
 
   const ctx = new AudioCtx();
@@ -135,17 +137,28 @@ const playGrandfatherClockChime = (count = 3) => {
     ctx.resume();
   }
 
-  // 鐘の倍音構成（低い基音 + 柱時計らしい重厚な金属倍音）
+  // ローパスフィルターで角を取り、木製・真鍮の柔らかい響きにする
+  const softFilter = ctx.createBiquadFilter();
+  softFilter.type = 'lowpass';
+  softFilter.frequency.setValueAtTime(520, ctx.currentTime);
+  softFilter.Q.setValueAtTime(0.7, ctx.currentTime);
+
+  const masterGain = ctx.createGain();
+  masterGain.gain.setValueAtTime(0.85, ctx.currentTime);
+
+  softFilter.connect(masterGain);
+  masterGain.connect(ctx.destination);
+
+  // 高音域を控えめにした優しい倍音構成
   const partials = [
-    { freq: 110.0, gain: 0.42, decay: 3.4 },  // A2（深い低音の「ゴーン」）
-    { freq: 220.0, gain: 0.28, decay: 2.8 },  // A3（基音オクターブ）
-    { freq: 261.6, gain: 0.16, decay: 2.2 },  // C4（短3度の鐘特有の響き）
-    { freq: 330.0, gain: 0.14, decay: 1.9 },  // E4（5度倍音）
-    { freq: 440.0, gain: 0.10, decay: 1.4 },  // A4（打撃時の金属音）
-    { freq: 659.3, gain: 0.05, decay: 0.7 },  // E5（立ち上がりの輪郭）
+    { freq: 98.0, gain: 0.36, decay: 3.6 },   // G2（深い低音の温かみ）
+    { freq: 146.8, gain: 0.22, decay: 3.1 },  // D3（5度の落ち着いた響き）
+    { freq: 196.0, gain: 0.26, decay: 2.7 },  // G3（オクターブの柔らかな芯）
+    { freq: 246.9, gain: 0.10, decay: 2.0 },  // B3（ほんのりとした余韻）
+    { freq: 293.7, gain: 0.07, decay: 1.5 },  // D4（ごく控えめな倍音）
   ];
 
-  const intervalSec = 1.9; // 「ゴーン」1回ごとの間隔
+  const intervalSec = 2.1; // 3回が心地よい余韻で続く間隔
 
   for (let strike = 0; strike < count; strike++) {
     const startTime = ctx.currentTime + strike * intervalSec;
@@ -157,16 +170,16 @@ const playGrandfatherClockChime = (count = 3) => {
       osc.type = 'sine';
       osc.frequency.setValueAtTime(p.freq, startTime);
 
-      // ハンマーが鐘を打つアタックと長い余韻
+      // 立ち上がりを少し丸めて（0.055秒）、角のない「ゴーン」にする
       gainNode.gain.setValueAtTime(0.0001, startTime);
-      gainNode.gain.linearRampToValueAtTime(p.gain, startTime + 0.025);
+      gainNode.gain.linearRampToValueAtTime(p.gain, startTime + 0.055);
       gainNode.gain.exponentialRampToValueAtTime(0.0001, startTime + p.decay);
 
       osc.connect(gainNode);
-      gainNode.connect(ctx.destination);
+      gainNode.connect(softFilter);
 
       osc.start(startTime);
-      osc.stop(startTime + p.decay + 0.1);
+      osc.stop(startTime + p.decay + 0.12);
     });
   }
 };
