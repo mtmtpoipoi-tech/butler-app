@@ -108,6 +108,9 @@ interface TrainDelayInfo {
 
 const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
 
+// 🔔 鐘が鳴る時刻（9時・12時・15時・18時・21時・24時=0時）
+const BELL_HOURS = [9, 12, 15, 18, 21, 0];
+
 const getJrLineByLocation = (locName: string): string => {
   if (locName.includes('埼玉県')) return 'JR京浜東北線・宇都宮線・高崎線・埼京線';
   if (locName.includes('東京都')) return 'JR山手線・中央線・京浜東北線';
@@ -119,6 +122,53 @@ const getJrLineByLocation = (locName: string): string => {
   if (locName.includes('京都府')) return 'JR奈良線・嵯峨野線';
   if (locName.includes('福岡県')) return 'JR鹿児島本線・筑肥線';
   return 'JR周辺路線';
+};
+
+// 🔔 重厚な柱時計・教会の鐘の音（ゴーン、ゴーン、ゴーン）を合成して鳴らす関数
+const playGrandfatherClockChime = (count = 3) => {
+  if (typeof window === 'undefined') return;
+  const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+  if (!AudioCtx) return;
+
+  const ctx = new AudioCtx();
+  if (ctx.state === 'suspended') {
+    ctx.resume();
+  }
+
+  // 鐘の倍音構成（低い基音 + 柱時計らしい重厚な金属倍音）
+  const partials = [
+    { freq: 110.0, gain: 0.42, decay: 3.4 },  // A2（深い低音の「ゴーン」）
+    { freq: 220.0, gain: 0.28, decay: 2.8 },  // A3（基音オクターブ）
+    { freq: 261.6, gain: 0.16, decay: 2.2 },  // C4（短3度の鐘特有の響き）
+    { freq: 330.0, gain: 0.14, decay: 1.9 },  // E4（5度倍音）
+    { freq: 440.0, gain: 0.10, decay: 1.4 },  // A4（打撃時の金属音）
+    { freq: 659.3, gain: 0.05, decay: 0.7 },  // E5（立ち上がりの輪郭）
+  ];
+
+  const intervalSec = 1.9; // 「ゴーン」1回ごとの間隔
+
+  for (let strike = 0; strike < count; strike++) {
+    const startTime = ctx.currentTime + strike * intervalSec;
+
+    partials.forEach((p) => {
+      const osc = ctx.createOscillator();
+      const gainNode = ctx.createGain();
+
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(p.freq, startTime);
+
+      // ハンマーが鐘を打つアタックと長い余韻
+      gainNode.gain.setValueAtTime(0.0001, startTime);
+      gainNode.gain.linearRampToValueAtTime(p.gain, startTime + 0.025);
+      gainNode.gain.exponentialRampToValueAtTime(0.0001, startTime + p.decay);
+
+      osc.connect(gainNode);
+      gainNode.connect(ctx.destination);
+
+      osc.start(startTime);
+      osc.stop(startTime + p.decay + 0.1);
+    });
+  }
 };
 
 // 🌹 四隅のクラシカル唐草装飾（元のゴールド #BB8632 を使用）
@@ -185,11 +235,9 @@ function BaroqueFrame({
       className={`relative baroque-outer-frame ${className}`}
       style={bgStyle}
     >
-      {/* 内側の細線＆点線枠 */}
       <div className="pointer-events-none absolute inset-[4px] border border-[#BB8632]/55 rounded-[2px]" />
       <div className="pointer-events-none absolute inset-[7px] border border-dotted border-[#BB8632]/45 rounded-[1px]" />
 
-      {/* 四隅の唐草装飾 */}
       <CornerFlourish positionClass="absolute top-0 left-0" size={cornerSize} />
       <CornerFlourish positionClass="absolute top-0 right-0" flipX size={cornerSize} />
       <CornerFlourish positionClass="absolute bottom-0 left-0" flipY size={cornerSize} />
@@ -215,6 +263,7 @@ export default function Home() {
 
   const [dateString, setDateString] = useState<string>('');
   const [timeString, setTimeString] = useState<string>('');
+  const lastChimingKeyRef = useRef<string>('');
 
   const [isTransitioning, setIsTransitioning] = useState<boolean>(false);
 
@@ -244,7 +293,6 @@ export default function Home() {
   const [weatherData, setWeatherData] = useState<WeatherData | null>(null);
   const [isLoadingWeather, setIsLoadingWeather] = useState<boolean>(false);
 
-  // JR列車遅延情報ステータス
   const [trainDelay, setTrainDelay] = useState<TrainDelayInfo | null>(null);
 
   const [isRecordModalOpen, setIsRecordModalOpen] = useState<boolean>(false);
@@ -258,6 +306,7 @@ export default function Home() {
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
+  // 🕰️ 時計更新 & 9時・12時・15時・18時・21時・24時(0時) の鐘チャイム判定
   useEffect(() => {
     const updateClock = () => {
       const now = new Date();
@@ -266,12 +315,25 @@ export default function Home() {
       const date = now.getDate();
       const day = WEEKDAYS[now.getDay()];
 
-      const hours = String(now.getHours()).padStart(2, '0');
-      const minutes = String(now.getMinutes()).padStart(2, '0');
-      const seconds = String(now.getSeconds()).padStart(2, '0');
+      const rawHour = now.getHours();
+      const rawMinute = now.getMinutes();
+      const rawSecond = now.getSeconds();
+
+      const hours = String(rawHour).padStart(2, '0');
+      const minutes = String(rawMinute).padStart(2, '0');
+      const seconds = String(rawSecond).padStart(2, '0');
 
       setDateString(`${year}年${month}月${date}日（${day}）`);
       setTimeString(`${hours}:${minutes}:${seconds}`);
+
+      // 指定時刻の 00分00秒（2秒以内）に鐘を3回鳴らす
+      if (BELL_HOURS.includes(rawHour) && rawMinute === 0 && rawSecond <= 2) {
+        const key = `${year}-${month}-${date}-${rawHour}`;
+        if (lastChimingKeyRef.current !== key) {
+          lastChimingKeyRef.current = key;
+          playGrandfatherClockChime(3);
+        }
+      }
     };
 
     updateClock();
@@ -717,7 +779,6 @@ export default function Home() {
         .gothic-weather-btn:hover { transform: translateY(-3px); filter: brightness(1.12); box-shadow: 0 8px 20px rgba(187, 134, 50, 0.45); }
         .smooth-fade { transition: opacity 0.3s ease-in-out, transform 0.3s ease-in-out; }
 
-        /* 元のゴールド #BB8632 を活かしたクラシカル装飾枠 */
         .baroque-outer-frame {
           border: 1.5px solid #BB8632;
           box-shadow:
@@ -908,6 +969,15 @@ export default function Home() {
                 <span className={`pointer-events-none inline-block h-2.5 w-2.5 transform rounded-full bg-[#F3ECD8] shadow transition duration-200 ease-in-out ${isPlayingFire ? 'translate-x-3.5' : 'translate-x-0'}`} />
               </button>
             </div>
+
+            <button
+              type="button"
+              onClick={() => playGrandfatherClockChime(3)}
+              className="px-2.5 py-0.5 rounded-full border border-[#BB8632]/70 bg-[#2B0C12]/85 text-[10px] text-[#BB8632] hover:bg-[#3B1218] transition shadow-md cursor-pointer"
+              title="9・12・15・18・21・24時に鳴る柱時計の鐘を試聴"
+            >
+              🔔 鐘テスト
+            </button>
           </div>
 
           {isPlayingRecord && (
