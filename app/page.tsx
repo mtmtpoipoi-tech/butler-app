@@ -113,6 +113,44 @@ interface EmbeddedMedia {
   externalUrl?: string;
 }
 
+interface SeasonalBGMData {
+  seasonLabel: string;
+  youtubeList: EmbeddedMedia[];
+  spotifyList: EmbeddedMedia[];
+}
+
+const DEFAULT_SEASONAL_BGM: SeasonalBGMData = {
+  seasonLabel: '🎄 聖夜の書斎BGM（クリスマス特集）',
+  youtubeList: [
+    {
+      type: 'youtube',
+      title: 'Christmas Jazz & Fireplace（暖炉と聖夜のジャズ）',
+      embedUrl: 'https://www.youtube.com/embed/videoseries?list=PL4fGSI1pDJn5rWtjUbdWY8H9p9sY1x5g0&autoplay=1',
+      externalUrl: 'https://www.youtube.com/results?search_query=christmas+jazz+fireplace+instrumental',
+    },
+    {
+      type: 'youtube',
+      title: 'Classical Christmas Piano（静かな聖夜のピアノ曲集）',
+      embedUrl: 'https://www.youtube.com/embed/5qap5aO4i9A?autoplay=1',
+      externalUrl: 'https://www.youtube.com/results?search_query=classical+christmas+piano+study+bgm',
+    },
+  ],
+  spotifyList: [
+    {
+      type: 'spotify',
+      title: 'Christmas Classics（王道クリスマス名曲集）',
+      embedUrl: 'https://open.spotify.com/embed/playlist/37i9dQZF1DX6R7QUWePReA?utm_source=generator&theme=0',
+      externalUrl: 'https://open.spotify.com/playlist/37i9dQZF1DX6R7QUWePReA',
+    },
+    {
+      type: 'spotify',
+      title: 'Cozy Christmas Jazz（温かいクリスマスジャズ）',
+      embedUrl: 'https://open.spotify.com/embed/playlist/37i9dQZF1DX4sWSpwq3LiO?utm_source=generator&theme=0',
+      externalUrl: 'https://open.spotify.com/playlist/37i9dQZF1DX4sWSpwq3LiO',
+    },
+  ],
+};
+
 const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
 
 // 🔔 鐘が鳴る時刻（9時・12時・15時・18時・21時・24時=0時）
@@ -155,51 +193,17 @@ const playGrandfatherClockChime = (count = 3) => {
 };
 
 // 🎄 季節に合わせたおすすめBGM（YouTube & Spotify）を取得
-const getSeasonalRecommendations = () => {
-  const month = new Date().getMonth() + 1;
-
-  // 12月：クリスマス・聖夜シーズン
+const getSeasonalRecommendations = (month: number): SeasonalBGMData => {
   if (month === 12) {
-    return {
-      seasonLabel: '🎄 聖夜の書斎BGM（クリスマス特集）',
-      youtubeList: [
-        {
-          type: 'youtube' as const,
-          title: 'Christmas Jazz & Fireplace（暖炉と聖夜のジャズ）',
-          embedUrl: 'https://www.youtube.com/embed/videoseries?list=PL4fGSI1pDJn5rWtjUbdWY8H9p9sY1x5g0&autoplay=1',
-          externalUrl: 'https://www.youtube.com/results?search_query=christmas+jazz+fireplace+instrumental',
-        },
-        {
-          type: 'youtube' as const,
-          title: 'Classical Christmas Piano（静かな聖夜のピアノ曲集）',
-          embedUrl: 'https://www.youtube.com/embed/5qap5aO4i9A?autoplay=1',
-          externalUrl: 'https://www.youtube.com/results?search_query=classical+christmas+piano+study+bgm',
-        },
-      ],
-      spotifyList: [
-        {
-          type: 'spotify' as const,
-          title: 'Christmas Classics（王道クリスマス名曲集）',
-          embedUrl: 'https://open.spotify.com/embed/playlist/37i9dQZF1DX6R7QUWePReA?utm_source=generator&theme=0',
-          externalUrl: 'https://open.spotify.com/playlist/37i9dQZF1DX6R7QUWePReA',
-        },
-        {
-          type: 'spotify' as const,
-          title: 'Cozy Christmas Jazz（温かいクリスマスジャズ）',
-          embedUrl: 'https://open.spotify.com/embed/playlist/37i9dQZF1DX4sWSpwq3LiO?utm_source=generator&theme=0',
-          externalUrl: 'https://open.spotify.com/playlist/37i9dQZF1DX4sWSpwq3LiO',
-        },
-      ],
-    };
+    return DEFAULT_SEASONAL_BGM;
   }
 
-  // 1月〜2月：厳冬・雪の書斎シーズン
   if (month === 1 || month === 2) {
     return {
       seasonLabel: '❄️ 冬の書斎BGM（静寂と暖炉の旋律）',
       youtubeList: [
         {
-          type: 'youtube' as const,
+          type: 'youtube',
           title: 'Winter Classical Piano & Snow（雪夜のクラシックピアノ）',
           embedUrl: 'https://www.youtube.com/embed/videoseries?list=PL4fGSI1pDJn5rWtjUbdWY8H9p9sY1x5g0&autoplay=1',
           externalUrl: 'https://www.youtube.com/results?search_query=winter+classical+piano+study+bgm',
@@ -207,7 +211,7 @@ const getSeasonalRecommendations = () => {
       ],
       spotifyList: [
         {
-          type: 'spotify' as const,
+          type: 'spotify',
           title: 'Peaceful Piano（静かな冬のピアノ曲集）',
           embedUrl: 'https://open.spotify.com/embed/playlist/37i9dQZF1DX4sWSpwq3LiO?utm_source=generator&theme=0',
           externalUrl: 'https://open.spotify.com/playlist/37i9dQZF1DX4sWSpwq3LiO',
@@ -216,13 +220,12 @@ const getSeasonalRecommendations = () => {
     };
   }
 
-  // 3月〜5月：春・新緑の書斎シーズン
   if (month >= 3 && month <= 5) {
     return {
       seasonLabel: '🌸 春の書斎BGM（柔らかな陽光と新緑）',
       youtubeList: [
         {
-          type: 'youtube' as const,
+          type: 'youtube',
           title: 'Spring Morning Classical（春の朝のクラシック名曲）',
           embedUrl: 'https://www.youtube.com/embed/videoseries?list=PL4fGSI1pDJn5rWtjUbdWY8H9p9sY1x5g0&autoplay=1',
           externalUrl: 'https://www.youtube.com/results?search_query=spring+morning+classical+study+bgm',
@@ -230,7 +233,7 @@ const getSeasonalRecommendations = () => {
       ],
       spotifyList: [
         {
-          type: 'spotify' as const,
+          type: 'spotify',
           title: 'Spring Classical（春のクラシック書斎用）',
           embedUrl: 'https://open.spotify.com/embed/playlist/37i9dQZF1DX8NTLI2TtZa6?utm_source=generator&theme=0',
           externalUrl: 'https://open.spotify.com/playlist/37i9dQZF1DX8NTLI2TtZa6',
@@ -239,13 +242,12 @@ const getSeasonalRecommendations = () => {
     };
   }
 
-  // 6月〜8月：夏・雨音と涼風の書斎シーズン
   if (month >= 6 && month <= 8) {
     return {
       seasonLabel: '🌿 夏の書斎BGM（雨音と涼やかな旋律）',
       youtubeList: [
         {
-          type: 'youtube' as const,
+          type: 'youtube',
           title: 'Rainy Night Jazz & Piano（雨夜のジャズとピアノ）',
           embedUrl: 'https://www.youtube.com/embed/videoseries?list=PL4fGSI1pDJn5rWtjUbdWY8H9p9sY1x5g0&autoplay=1',
           externalUrl: 'https://www.youtube.com/results?search_query=rainy+night+jazz+piano+study',
@@ -253,7 +255,7 @@ const getSeasonalRecommendations = () => {
       ],
       spotifyList: [
         {
-          type: 'spotify' as const,
+          type: 'spotify',
           title: 'Jazz in the Rain（雨の日の書斎ジャズ）',
           embedUrl: 'https://open.spotify.com/embed/playlist/37i9dQZF1DXbvABJXBIyiY?utm_source=generator&theme=0',
           externalUrl: 'https://open.spotify.com/playlist/37i9dQZF1DXbvABJXBIyiY',
@@ -262,12 +264,11 @@ const getSeasonalRecommendations = () => {
     };
   }
 
-  // 9月〜11月：秋・夜長の書斎シーズン
   return {
     seasonLabel: '🍁 秋の書斎BGM（夜長の読書と弦楽）',
     youtubeList: [
       {
-        type: 'youtube' as const,
+        type: 'youtube',
         title: 'Autumn Dark Academia Classical（秋の夜長のクラシック）',
         embedUrl: 'https://www.youtube.com/embed/videoseries?list=PL4fGSI1pDJn5rWtjUbdWY8H9p9sY1x5g0&autoplay=1',
         externalUrl: 'https://www.youtube.com/results?search_query=autumn+dark+academia+classical+music',
@@ -275,7 +276,7 @@ const getSeasonalRecommendations = () => {
     ],
     spotifyList: [
       {
-        type: 'spotify' as const,
+        type: 'spotify',
         title: 'Dark Academia Classical（秋の書斎クラシック）',
         embedUrl: 'https://open.spotify.com/embed/playlist/37i9dQZF1DX17GkScaAekA?utm_source=generator&theme=0',
         externalUrl: 'https://open.spotify.com/playlist/37i9dQZF1DX17GkScaAekA',
@@ -289,7 +290,6 @@ const parseMediaUrl = (rawUrl: string): EmbeddedMedia | null => {
   const url = rawUrl.trim();
   if (!url) return null;
 
-  // YouTube
   const ytMatch = url.match(
     /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/
   );
@@ -302,7 +302,6 @@ const parseMediaUrl = (rawUrl: string): EmbeddedMedia | null => {
     };
   }
 
-  // YouTube プレイリスト
   const ytListMatch = url.match(/[?&]list=([a-zA-Z0-9_-]+)/);
   if (url.includes('youtube.com') && ytListMatch && ytListMatch[1]) {
     return {
@@ -313,7 +312,6 @@ const parseMediaUrl = (rawUrl: string): EmbeddedMedia | null => {
     };
   }
 
-  // Spotify (track / playlist / album / episode / show)
   const spMatch = url.match(
     /open\.spotify\.com\/(?:intl-[a-z]+\/)?(track|playlist|album|episode|show)\/([a-zA-Z0-9]+)/
   );
@@ -462,13 +460,13 @@ export default function Home() {
   const [recordTab, setRecordTab] = useState<'local' | 'youtube' | 'spotify'>('local');
   const [mediaUrlInput, setMediaUrlInput] = useState<string>('');
   const [embeddedMedia, setEmbeddedMedia] = useState<EmbeddedMedia | null>(null);
+  const [seasonalBGM, setSeasonalBGM] = useState<SeasonalBGMData>(DEFAULT_SEASONAL_BGM);
 
   const [totalWorkSeconds, setTotalWorkSeconds] = useState<number>(0);
   const [isFemalePeerage, setIsFemalePeerage] = useState<boolean>(true);
   const [isPeerageModalOpen, setIsPeerageModalOpen] = useState<boolean>(false);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const seasonalBGM = getSeasonalRecommendations();
 
   // ✨ 邸宅に入って5秒後に初期挨拶がフワッと消えるタイマー
   useEffect(() => {
@@ -648,6 +646,7 @@ export default function Home() {
 
   useEffect(() => {
     setIsTransitioning(false);
+    setSeasonalBGM(getSeasonalRecommendations(new Date().getMonth() + 1));
 
     const savedUser = localStorage.getItem('butler_master_account_id');
     if (savedUser) {
@@ -863,7 +862,7 @@ export default function Home() {
       else if (hours >= 17 || hours < 6) setBgImage('/home-bg-night.jpg');
       else setBgImage('/home-bg.jpg');
 
-      let isSeason = (month > 8 || month < 2) || (month === 8 && date >= 23) || (month === 2 && date <= 21);
+      const isSeason = (month > 8 || month < 2) || (month === 8 && date >= 23) || (month === 2 && date <= 21);
       const isTime = hours >= 17 || hours < 7;
       const shouldPlay = isSeason && isTime;
       setIsAutoTime(shouldPlay);
