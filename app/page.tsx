@@ -425,7 +425,7 @@ export default function Home() {
 
   const [isTransitioning, setIsTransitioning] = useState<boolean>(false);
 
-  // 💬 初期挨拶（10秒でフワッと消える）＆何もない空間タップでの会話表示
+  // 💬 初期挨拶（5秒でフワッと消える）＆何もない空間タップでの会話表示
   const [isChatActive, setIsChatActive] = useState<boolean>(false);
   const [isGreetingVisible, setIsGreetingVisible] = useState<boolean>(true);
   const [isGreetingMounted, setIsGreetingMounted] = useState<boolean>(true);
@@ -470,17 +470,17 @@ export default function Home() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const seasonalBGM = getSeasonalRecommendations();
 
-  // ✨ 邸宅に入って10秒後に初期挨拶がフワッと消えるタイマー
+  // ✨ 邸宅に入って5秒後に初期挨拶がフワッと消えるタイマー
   useEffect(() => {
     if (showNameModal) return;
 
     const fadeTimer = setTimeout(() => {
       setIsGreetingVisible(false);
-    }, 10000);
+    }, 5000);
 
     const unmountTimer = setTimeout(() => {
       setIsGreetingMounted(false);
-    }, 11200);
+    }, 6200);
 
     return () => {
       clearTimeout(fadeTimer);
@@ -1239,9 +1239,9 @@ export default function Home() {
           )}
         </div>
 
-        {/* 🌹 会話エリア（中央付近：挨拶は10秒でフワッと消え、何もない空間のタップで会話が開く） */}
+        {/* 🌹 会話エリア（中央付近：挨拶は5秒でフワッと消え、何もない空間のタップで会話が開く） */}
         <div className="relative z-10 w-full max-w-sm sm:max-w-md my-auto py-2 flex flex-col items-center justify-center px-1">
-          {/* ① 10秒後にフワッと消える初期挨拶カード */}
+          {/* ① 5秒後にフワッと消える初期挨拶カード */}
           {isGreetingMounted && !isChatActive && (
             <div
               className={`w-full greeting-fade pointer-events-none ${
@@ -1329,7 +1329,7 @@ export default function Home() {
             bgStyle={{ backgroundColor: 'rgba(59, 18, 24, 0.92)' }}
             cornerSize={20}
           >
-            {/* 📚 書斎（旧：タイマー） */}
+            {/* 📚 書斎 */}
             <a href="/timer" onClick={(e) => handleNavigate(e, '/timer')} className="flex flex-col items-center group cursor-pointer">
               <div className="gothic-dock-item w-11 h-11 sm:w-12 sm:h-12 rounded-full overflow-hidden border-2 flex items-center justify-center bg-[#2B0C12]" style={{ borderColor: '#BB8632' }}>
                 <img src="/icon-timer.jpg" alt="書斎" className="w-full h-full object-cover" />
