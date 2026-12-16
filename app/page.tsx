@@ -106,6 +106,12 @@ interface TrainDelayInfo {
   message: string;
 }
 
+interface EmbeddedMedia {
+  type: 'youtube' | 'spotify';
+  title: string;
+  embedUrl: string;
+}
+
 const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
 
 // 🔔 鐘が鳴る時刻（9時・12時・15時・18時・21時・24時=0時）
@@ -124,68 +130,72 @@ const getJrLineByLocation = (locName: string): string => {
   return 'JR周辺路線';
 };
 
-// 🔔 ほどよい金属感と輪郭のある柱時計の鐘（ゴーン……ゴーン……ゴーン……）を3回響かせる関数
+// 🔔 /chime-bell.mp3 を指定回数（デフォルト3回）再生する関数
 const playGrandfatherClockChime = (count = 3) => {
   if (typeof window === 'undefined') return;
-  const AudioCtx =
-    window.AudioContext ||
-    (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-  if (!AudioCtx) return;
 
-  const ctx = new AudioCtx();
-  if (ctx.state === 'suspended') {
-    ctx.resume();
-  }
+  let playedCount = 0;
 
-  // 柱時計の輪郭を保ちつつ、耳に痛くない範囲で金属の響きを通すフィルター
-  const clockFilter = ctx.createBiquadFilter();
-  clockFilter.type = 'lowpass';
-  clockFilter.frequency.setValueAtTime(1350, ctx.currentTime);
-  clockFilter.Q.setValueAtTime(1.15, ctx.currentTime);
+  const playOnce = () => {
+    if (playedCount >= count) return;
+    playedCount += 1;
 
-  const masterGain = ctx.createGain();
-  masterGain.gain.setValueAtTime(0.9, ctx.currentTime);
+    const audio = new Audio('/chime-bell.mp3');
+    audio.volume = 0.9;
 
-  clockFilter.connect(masterGain);
-  masterGain.connect(ctx.destination);
+    if (playedCount < count) {
+      audio.addEventListener('ended', playOnce, { once: true });
+    }
 
-  // 低音の芯 + 振り子時計・鐘らしい金属倍音
-  const partials = [
-    { freq: 110.0, gain: 0.42, decay: 3.4 },  // A2（重厚な低音）
-    { freq: 220.0, gain: 0.28, decay: 2.9 },  // A3（オクターブ基音）
-    { freq: 261.6, gain: 0.17, decay: 2.3 },  // C4（鐘特有の響き）
-    { freq: 330.0, gain: 0.15, decay: 2.0 },  // E4（5度倍音）
-    { freq: 440.0, gain: 0.13, decay: 1.5 },  // A4（はっきりとした金属感）
-    { freq: 587.3, gain: 0.08, decay: 1.0 },  // D5（柱時計の打撃感・輪郭）
-  ];
+    audio.play().catch(() => {});
+  };
 
-  const intervalSec = 2.0; // 「ゴーン」1回ごとの間隔（3回響く）
-
-  for (let strike = 0; strike < count; strike++) {
-    const startTime = ctx.currentTime + strike * intervalSec;
-
-    partials.forEach((p) => {
-      const osc = ctx.createOscillator();
-      const gainNode = ctx.createGain();
-
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(p.freq, startTime);
-
-      // 打撃の輪郭がはっきり伝わる立ち上がり（0.018秒）と余韻
-      gainNode.gain.setValueAtTime(0.0001, startTime);
-      gainNode.gain.linearRampToValueAtTime(p.gain, startTime + 0.018);
-      gainNode.gain.exponentialRampToValueAtTime(0.0001, startTime + p.decay);
-
-      osc.connect(gainNode);
-      gainNode.connect(clockFilter);
-
-      osc.start(startTime);
-      osc.stop(startTime + p.decay + 0.12);
-    });
-  }
+  playOnce();
 };
 
-// 🌹 四隅のクラシカル唐草装飾（元のゴールド #BB8632 を使用）
+// 🎵 YouTube / Spotify URL を埋め込み用URLに変換する関数
+const parseMediaUrl = (rawUrl: string): EmbeddedMedia | null => {
+  const url = rawUrl.trim();
+  if (!url) return null;
+
+  // YouTube
+  const ytMatch = url.match(
+    /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/
+  );
+  if (ytMatch && ytMatch[1]) {
+    return {
+      type: 'youtube',
+      title: 'YouTube レコード',
+      embedUrl: `https://www.youtube.com/embed/${ytMatch[1]}?autoplay=1&loop=1&playlist=${ytMatch[1]}`,
+    };
+  }
+
+  // YouTube プレイリスト
+  const ytListMatch = url.match(/[?&]list=([a-zA-Z0-9_-]+)/);
+  if (url.includes('youtube.com') && ytListMatch && ytListMatch[1]) {
+    return {
+      type: 'youtube',
+      title: 'YouTube プレイリスト',
+      embedUrl: `https://www.youtube.com/embed/videoseries?list=${ytListMatch[1]}&autoplay=1`,
+    };
+  }
+
+  // Spotify (track / playlist / album / episode / show)
+  const spMatch = url.match(
+    /open\.spotify\.com\/(?:intl-[a-z]+\/)?(track|playlist|album|episode|show)\/([a-zA-Z0-9]+)/
+  );
+  if (spMatch && spMatch[1] && spMatch[2]) {
+    return {
+      type: 'spotify',
+      title: 'Spotify レコード',
+      embedUrl: `https://open.spotify.com/embed/${spMatch[1]}/${spMatch[2]}?utm_source=generator&theme=0`,
+    };
+  }
+
+  return null;
+};
+
+// 🌹 四隅のクラシカル唐草装飾
 function CornerFlourish({
   positionClass,
   flipX = false,
@@ -230,7 +240,7 @@ function CornerFlourish({
   );
 }
 
-// 🏛️ クラシカル装飾枠コンポーネント（元のゴールド #BB8632 仕様）
+// 🏛️ クラシカル装飾枠コンポーネント
 function BaroqueFrame({
   children,
   className = '',
@@ -281,9 +291,10 @@ export default function Home() {
 
   const [isTransitioning, setIsTransitioning] = useState<boolean>(false);
 
-  // 💬 セリフ一括表示用ステータス
+  // 💬 初期挨拶（10秒でフワッと消える）＆何もない空間タップでの会話表示
   const [isChatActive, setIsChatActive] = useState<boolean>(false);
   const [isGreetingVisible, setIsGreetingVisible] = useState<boolean>(true);
+  const [isGreetingMounted, setIsGreetingMounted] = useState<boolean>(true);
   const [isChatVisible, setIsChatVisible] = useState<boolean>(false);
   const [userInputValue, setUserInputValue] = useState<string>('');
   const [currentSpeech, setCurrentSpeech] = useState<string>('');
@@ -309,16 +320,38 @@ export default function Home() {
 
   const [trainDelay, setTrainDelay] = useState<TrainDelayInfo | null>(null);
 
+  // 🎵 レコード（ローカル音源 / YouTube / Spotify）
   const [isRecordModalOpen, setIsRecordModalOpen] = useState<boolean>(false);
   const [isPlayingRecord, setIsPlayingRecord] = useState<boolean>(false);
   const [currentTrack, setCurrentTrack] = useState<string | null>(null);
   const recordAudioRef = useRef<HTMLAudioElement | null>(null);
+  const [recordTab, setRecordTab] = useState<'local' | 'youtube' | 'spotify'>('local');
+  const [mediaUrlInput, setMediaUrlInput] = useState<string>('');
+  const [embeddedMedia, setEmbeddedMedia] = useState<EmbeddedMedia | null>(null);
 
   const [totalWorkSeconds, setTotalWorkSeconds] = useState<number>(0);
   const [isFemalePeerage, setIsFemalePeerage] = useState<boolean>(true);
   const [isPeerageModalOpen, setIsPeerageModalOpen] = useState<boolean>(false);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  // ✨ 邸宅に入って10秒後に初期挨拶がフワッと消えるタイマー
+  useEffect(() => {
+    if (showNameModal) return;
+
+    const fadeTimer = setTimeout(() => {
+      setIsGreetingVisible(false);
+    }, 10000);
+
+    const unmountTimer = setTimeout(() => {
+      setIsGreetingMounted(false);
+    }, 11200);
+
+    return () => {
+      clearTimeout(fadeTimer);
+      clearTimeout(unmountTimer);
+    };
+  }, [showNameModal]);
 
   // 🕰️ 時計更新 & 9時・12時・15時・18時・21時・24時(0時) の鐘チャイム判定
   useEffect(() => {
@@ -340,7 +373,6 @@ export default function Home() {
       setDateString(`${year}年${month}月${date}日（${day}）`);
       setTimeString(`${hours}:${minutes}:${seconds}`);
 
-      // 指定時刻の 00分00秒（2秒以内）に鐘を3回鳴らす
       if (BELL_HOURS.includes(rawHour) && rawMinute === 0 && rawSecond <= 2) {
         const key = `${year}-${month}-${date}-${rawHour}`;
         if (lastChimingKeyRef.current !== key) {
@@ -429,6 +461,7 @@ export default function Home() {
   };
 
   const handlePlayRecord = (trackName: string, audioSrc: string) => {
+    setEmbeddedMedia(null);
     if (recordAudioRef.current) recordAudioRef.current.pause();
     const audio = new Audio(audioSrc);
     audio.loop = true;
@@ -442,6 +475,32 @@ export default function Home() {
     });
   };
 
+  const handlePlayEmbeddedMedia = (e: React.FormEvent) => {
+    e.preventDefault();
+    const parsed = parseMediaUrl(mediaUrlInput);
+    if (!parsed) {
+      alert('有効な YouTube または Spotify のURLを入力してくださいませ。');
+      return;
+    }
+    if (recordAudioRef.current) {
+      recordAudioRef.current.pause();
+      recordAudioRef.current = null;
+    }
+    setIsPlayingRecord(false);
+    setCurrentTrack(null);
+    setEmbeddedMedia(parsed);
+  };
+
+  const handlePlayPresetMedia = (preset: EmbeddedMedia) => {
+    if (recordAudioRef.current) {
+      recordAudioRef.current.pause();
+      recordAudioRef.current = null;
+    }
+    setIsPlayingRecord(false);
+    setCurrentTrack(null);
+    setEmbeddedMedia(preset);
+  };
+
   const handleStopRecord = () => {
     if (recordAudioRef.current) {
       recordAudioRef.current.pause();
@@ -449,6 +508,7 @@ export default function Home() {
     }
     setIsPlayingRecord(false);
     setCurrentTrack(null);
+    setEmbeddedMedia(null);
   };
 
   useEffect(() => {
@@ -698,13 +758,23 @@ export default function Home() {
     return `「おかえりなさいませ、${name}様。お待ちしておりました。${delayNotice}」`;
   };
 
-  const handleStartChat = () => {
+  // 🌹 何もない空間をタッチしたときに会話を開始（表示中なら閉じる）
+  const handleEmptySpaceTap = () => {
+    if (isChatActive) {
+      setIsChatVisible(false);
+      setTimeout(() => {
+        setIsChatActive(false);
+      }, 300);
+      return;
+    }
+
     setIsGreetingVisible(false);
     setTimeout(() => {
+      setIsGreetingMounted(false);
       setIsChatActive(true);
       setCurrentSpeech(getButlerGreeting());
-      setIsChatVisible(true);
-    }, 300);
+      setTimeout(() => setIsChatVisible(true), 20);
+    }, 250);
   };
 
   const handleUserSubmit = (e: React.FormEvent) => {
@@ -792,6 +862,7 @@ export default function Home() {
         .gothic-weather-btn { transition: all 0.3s ease-in-out; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.7); background-color: rgba(59, 18, 24, 0.92); border: 1px solid #BB8632; color: #F3ECD8; }
         .gothic-weather-btn:hover { transform: translateY(-3px); filter: brightness(1.12); box-shadow: 0 8px 20px rgba(187, 134, 50, 0.45); }
         .smooth-fade { transition: opacity 0.3s ease-in-out, transform 0.3s ease-in-out; }
+        .greeting-fade { transition: opacity 1.1s ease-in-out, transform 1.1s ease-in-out; }
 
         .baroque-outer-frame {
           border: 1.5px solid #BB8632;
@@ -812,12 +883,17 @@ export default function Home() {
 
       <audio ref={audioRef} src="/fireplace.mp4" loop />
 
-      <div className="min-h-screen flex flex-col items-center justify-between px-3 py-4 sm:p-6 bg-cover bg-center bg-no-repeat relative text-[#F3ECD8]" style={{ backgroundImage: `url('${bgImage}')` }}>
-        <div className="absolute inset-0 bg-black/40 backdrop-blur-[1px]" />
+      {/* 背景全体（何もない空間をタップすると会話が開始・終了） */}
+      <div
+        onClick={handleEmptySpaceTap}
+        className="min-h-screen flex flex-col items-center justify-between px-3 py-4 sm:p-6 bg-cover bg-center bg-no-repeat relative text-[#F3ECD8] cursor-pointer"
+        style={{ backgroundImage: `url('${bgImage}')` }}
+      >
+        <div className="absolute inset-0 bg-black/40 backdrop-blur-[1px] pointer-events-none" />
         <div className={`fixed inset-0 bg-black z-50 pointer-events-none transition-opacity duration-500 ${isTransitioning ? 'opacity-100' : 'opacity-0'}`} />
 
         {/* 左上 爵位バッジ */}
-        <div className="fixed top-3 left-3 z-20">
+        <div onClick={(e) => e.stopPropagation()} className="fixed top-3 left-3 z-20 cursor-default">
           <button onClick={() => setIsPeerageModalOpen(true)} className="px-2.5 py-1 rounded-lg bg-[#2B0C12]/90 border border-[#BB8632]/70 shadow-lg hover:border-[#BB8632] transition-all text-left flex flex-col group cursor-pointer" title="タップして全爵位と進捗を確認">
             <span className="text-[9px] tracking-widest text-[#BB8632] uppercase">PEERAGE</span>
             <span className="text-xs font-bold tracking-wide text-[#F3ECD8] group-hover:text-[#BB8632] transition-colors leading-tight">
@@ -827,14 +903,14 @@ export default function Home() {
         </div>
 
         {/* 右上 設定ボタン */}
-        <div className="fixed top-3 right-3 z-20">
+        <div onClick={(e) => e.stopPropagation()} className="fixed top-3 right-3 z-20 cursor-default">
           <button onClick={() => setShowSettingsModal(true)} className="px-2.5 py-1.5 rounded-lg border border-[#BB8632] bg-[#3B1218]/90 text-xs text-[#F3ECD8] hover:bg-[#561B24] transition shadow-lg flex items-center gap-1 cursor-pointer">
             <span>⚙️ 設定</span>
           </button>
         </div>
 
         {showNameModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+          <div onClick={(e) => e.stopPropagation()} className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md cursor-default">
             <div className="w-full max-w-md rounded-2xl p-6 sm:p-8 shadow-2xl border text-center relative" style={{ backgroundColor: 'rgba(59, 18, 24, 0.95)', borderColor: '#BB8632' }}>
               <p className="text-xs tracking-[0.3em] text-[#BB8632] mb-2">WELCOME TO MANOR</p>
               <h2 className="text-xl sm:text-2xl font-bold text-[#F3ECD8] mb-4">ようこそ、主のお屋敷へ</h2>
@@ -847,7 +923,7 @@ export default function Home() {
         )}
 
         {showSettingsModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+          <div onClick={(e) => e.stopPropagation()} className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md cursor-default">
             <div className="w-full max-w-md rounded-2xl p-6 shadow-2xl border relative text-[#F3ECD8] max-h-[90vh] overflow-y-auto" style={{ backgroundColor: 'rgba(59, 18, 24, 0.95)', borderColor: '#BB8632' }}>
               <div className="flex justify-between items-center mb-4 pb-2 border-b border-[#BB8632]/40">
                 <h2 className="text-lg font-bold text-[#F3ECD8]">⚙️ お屋敷の設定</h2>
@@ -901,7 +977,7 @@ export default function Home() {
         )}
 
         {showLocationModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+          <div onClick={(e) => e.stopPropagation()} className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md cursor-default">
             <div className="w-full max-w-md rounded-2xl p-6 shadow-2xl border relative text-[#F3ECD8]" style={{ backgroundColor: 'rgba(59, 18, 24, 0.95)', borderColor: '#BB8632' }}>
               <div className="flex justify-between items-center mb-4 pb-2 border-b border-[#BB8632]/40">
                 <h2 className="text-lg font-bold text-[#F3ECD8]">📍 全国地域選択手帳</h2>
@@ -938,7 +1014,7 @@ export default function Home() {
         )}
 
         {showWeatherModal && (
-          <div onClick={handleCloseWeatherModal} className={`fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md cursor-pointer transition-opacity duration-500 ${isWeatherVisible ? 'opacity-100' : 'opacity-0'}`}>
+          <div onClick={(e) => { e.stopPropagation(); handleCloseWeatherModal(); }} className={`fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md cursor-pointer transition-opacity duration-500 ${isWeatherVisible ? 'opacity-100' : 'opacity-0'}`}>
             <div onClick={(e) => e.stopPropagation()} className={`w-full max-w-md rounded-2xl p-6 shadow-2xl border relative text-[#F3ECD8] cursor-default transition-all duration-500 ${isWeatherVisible ? 'opacity-100 scale-100' : 'opacity-0 scale-95'}`} style={{ backgroundColor: 'rgba(59, 18, 24, 0.95)', borderColor: '#BB8632' }}>
               <div className="flex justify-between items-center mb-4 pb-2 border-b border-[#BB8632]/40">
                 <h2 className="text-lg font-bold text-[#F3ECD8]">🌤️ 本日の天気手帳</h2>
@@ -960,7 +1036,7 @@ export default function Home() {
         )}
 
         {/* 🏰 ヘッダー＆時計エリア（上部） */}
-        <div className="relative z-10 w-full max-w-md text-center pt-7 flex flex-col items-center">
+        <div onClick={(e) => e.stopPropagation()} className="relative z-10 w-full max-w-md text-center pt-7 flex flex-col items-center cursor-default">
           <p className="text-[9px] tracking-[0.3em] text-[#BB8632] mb-0.5">THE BUTLER'S MANOR</p>
           <h1 className="text-xl sm:text-2xl font-bold tracking-widest text-[#F3ECD8] drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)] mb-1.5">
             {masterName ? `${masterName}様の邸宅` : '主の邸宅'}
@@ -983,50 +1059,62 @@ export default function Home() {
                 <span className={`pointer-events-none inline-block h-2.5 w-2.5 transform rounded-full bg-[#F3ECD8] shadow transition duration-200 ease-in-out ${isPlayingFire ? 'translate-x-3.5' : 'translate-x-0'}`} />
               </button>
             </div>
-
-            <button
-              type="button"
-              onClick={() => playGrandfatherClockChime(3)}
-              className="px-2.5 py-0.5 rounded-full border border-[#BB8632]/70 bg-[#2B0C12]/85 text-[10px] text-[#BB8632] hover:bg-[#3B1218] transition shadow-md cursor-pointer"
-              title="9・12・15・18・21・24時に鳴る柱時計の鐘を試聴"
-            >
-              🔔 鐘テスト
-            </button>
           </div>
 
+          {/* ローカルレコード再生バー */}
           {isPlayingRecord && (
-            <div className="w-full max-w-xs mt-1.5 px-3 py-1 rounded border border-[#BB8632] flex items-center justify-between text-xs text-[#F3ECD8] shadow-lg animate-fade-in" style={{ backgroundColor: 'rgba(59, 18, 24, 0.92)' }}>
+            <div className="w-full max-w-xs mt-1.5 px-3 py-1 rounded border border-[#BB8632] flex items-center justify-between text-xs text-[#F3ECD8] shadow-lg" style={{ backgroundColor: 'rgba(59, 18, 24, 0.92)' }}>
               <span>🎵 再生中: {currentTrack} (Loop)</span>
               <button onClick={handleStopRecord} className="text-[#BB8632] hover:underline cursor-pointer text-xs font-bold">停止</button>
             </div>
           )}
+
+          {/* YouTube / Spotify 画面内プレイヤー */}
+          {embeddedMedia && (
+            <div className="w-full max-w-xs mt-2 rounded-lg border border-[#BB8632] overflow-hidden shadow-xl" style={{ backgroundColor: 'rgba(43, 12, 18, 0.94)' }}>
+              <div className="px-3 py-1 flex items-center justify-between border-b border-[#BB8632]/40 text-[11px]">
+                <span className="text-[#BB8632] font-bold">🎵 {embeddedMedia.title}</span>
+                <button onClick={handleStopRecord} className="text-[#F3ECD8] hover:text-[#BB8632] cursor-pointer font-bold">閉じる ✖</button>
+              </div>
+              <iframe
+                src={embeddedMedia.embedUrl}
+                title={embeddedMedia.title}
+                width="100%"
+                height={embeddedMedia.type === 'spotify' ? '80' : '140'}
+                allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+                loading="lazy"
+                className="border-0 block"
+              />
+            </div>
+          )}
         </div>
 
-        {/* 🌹 会話エリア（中央付近） */}
+        {/* 🌹 会話エリア（中央付近：挨拶は10秒でフワッと消え、何もない空間のタップで会話が開く） */}
         <div className="relative z-10 w-full max-w-sm sm:max-w-md my-auto py-2 flex flex-col items-center justify-center px-1">
-          {/* ① タップ前の初期挨拶カード */}
-          <div
-            onClick={handleStartChat}
-            className={`w-full cursor-pointer hover:brightness-110 smooth-fade ${
-              isGreetingVisible ? 'opacity-100 scale-100' : 'opacity-0 scale-95 pointer-events-none hidden'
-            }`}
-            title="タップして会話を始める"
-          >
-            <BaroqueFrame
-              className="w-full backdrop-blur-md"
-              innerClassName="px-5 py-3.5 text-center"
-              bgStyle={{ backgroundColor: 'rgba(25, 8, 12, 0.86)' }}
-              cornerSize={20}
+          {/* ① 10秒後にフワッと消える初期挨拶カード */}
+          {isGreetingMounted && !isChatActive && (
+            <div
+              className={`w-full greeting-fade pointer-events-none ${
+                isGreetingVisible ? 'opacity-100 translate-y-0 scale-100' : 'opacity-0 -translate-y-2 scale-95'
+              }`}
             >
-              <p className="text-[10px] font-semibold mb-1 tracking-widest text-[#BB8632]">執事よりのご挨拶 (タップして会話)</p>
-              <p className="text-sm leading-relaxed italic font-light text-[#F3ECD8] drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">{getButlerGreeting()}</p>
-            </BaroqueFrame>
-          </div>
+              <BaroqueFrame
+                className="w-full backdrop-blur-md"
+                innerClassName="px-5 py-3.5 text-center"
+                bgStyle={{ backgroundColor: 'rgba(25, 8, 12, 0.86)' }}
+                cornerSize={20}
+              >
+                <p className="text-[10px] font-semibold mb-1 tracking-widest text-[#BB8632]">執事よりのご挨拶</p>
+                <p className="text-sm leading-relaxed italic font-light text-[#F3ECD8] drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">{getButlerGreeting()}</p>
+              </BaroqueFrame>
+            </div>
+          )}
 
-          {/* ② タップ後に現れる会話吹き出し */}
+          {/* ② 何もない空間をタッチした後に現れる会話吹き出し */}
           {isChatActive && (
             <div
-              className={`w-full smooth-fade ${
+              onClick={(e) => e.stopPropagation()}
+              className={`w-full smooth-fade cursor-default ${
                 isChatVisible ? 'opacity-100 scale-100' : 'opacity-0 scale-95 pointer-events-none'
               }`}
             >
@@ -1038,7 +1126,13 @@ export default function Home() {
               >
                 <div className="border-b border-[#BB8632]/35 pb-1 flex justify-between items-center">
                   <span className="text-[10px] font-semibold tracking-widest text-[#BB8632]">執事との対話</span>
-                  <span className="text-[9px] text-[#F3ECD8]/60">会話形式</span>
+                  <button
+                    type="button"
+                    onClick={handleEmptySpaceTap}
+                    className="text-[10px] text-[#F3ECD8]/65 hover:text-[#BB8632] cursor-pointer"
+                  >
+                    閉じる ✖
+                  </button>
                 </div>
 
                 <div className={`pop-up-bubble py-0.5 px-1 flex items-center justify-center transition-opacity duration-200 ${isPopAnim ? 'opacity-100' : 'opacity-0'}`}>
@@ -1069,12 +1163,12 @@ export default function Home() {
         </div>
 
         {/* 🏛️ 下部ドック（スマホ画面の下の方に配置） */}
-        <div className="relative z-10 w-full max-w-md pb-1 flex flex-col gap-2">
+        <div onClick={(e) => e.stopPropagation()} className="relative z-10 w-full max-w-md pb-1 flex flex-col gap-2 cursor-default">
           <div className="flex gap-2">
-            <button onClick={handleOpenWeatherModal} className="gothic-weather-btn flex-1 py-2 px-3 rounded flex items-center justify-center gap-1.5 text-xs">
+            <button onClick={handleOpenWeatherModal} className="gothic-weather-btn flex-1 py-2 px-3 rounded flex items-center justify-center gap-1.5 text-xs cursor-pointer">
               <span>🌤️ 天気</span>
             </button>
-            <button onClick={() => setIsRecordModalOpen(true)} className="gothic-weather-btn flex-1 py-2 px-3 rounded flex items-center justify-center gap-1.5 text-xs">
+            <button onClick={() => setIsRecordModalOpen(true)} className="gothic-weather-btn flex-1 py-2 px-3 rounded flex items-center justify-center gap-1.5 text-xs cursor-pointer">
               <span>🎵 レコード</span>
             </button>
           </div>
@@ -1085,12 +1179,12 @@ export default function Home() {
             bgStyle={{ backgroundColor: 'rgba(59, 18, 24, 0.92)' }}
             cornerSize={20}
           >
-            {/* ⏱️ タイマー */}
+            {/* 🕯️ 執務室（旧：タイマー） */}
             <a href="/timer" onClick={(e) => handleNavigate(e, '/timer')} className="flex flex-col items-center group cursor-pointer">
               <div className="gothic-dock-item w-11 h-11 sm:w-12 sm:h-12 rounded-full overflow-hidden border-2 flex items-center justify-center bg-[#2B0C12]" style={{ borderColor: '#BB8632' }}>
-                <img src="/icon-timer.jpg" alt="タイマー" className="w-full h-full object-cover" />
+                <img src="/icon-timer.jpg" alt="執務室" className="w-full h-full object-cover" />
               </div>
-              <span className="text-[10px] mt-1 text-[#F3ECD8] group-hover:text-[#BB8632] transition">タイマー</span>
+              <span className="text-[10px] mt-1 text-[#F3ECD8] group-hover:text-[#BB8632] transition">執務室</span>
             </a>
 
             {/* ⏰ アラーム */}
@@ -1120,7 +1214,7 @@ export default function Home() {
         </div>
 
         {isPeerageModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+          <div onClick={(e) => e.stopPropagation()} className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 cursor-default">
             <div className="bg-[#1B1B1E] border border-[#BB8632] rounded-2xl w-full max-w-md p-6 shadow-2xl text-[#F3ECD8] relative max-h-[90vh] overflow-y-auto">
               <div className="flex justify-between items-center border-b border-[#BB8632]/30 pb-3 mb-4">
                 <h2 className="text-lg font-bold text-[#F3ECD8] flex items-center gap-2"><span>👑</span> 爵位一覧と昇格の軌跡</h2>
@@ -1128,7 +1222,7 @@ export default function Home() {
               </div>
 
               <div className="mb-5 p-3 rounded-xl bg-[#2B0C12]/60 border border-[#BB8632]/40 text-center">
-                <p className="text-xs text-[#BB8632] tracking-wider mb-1">現在の累計作業時間（タイマー連動）</p>
+                <p className="text-xs text-[#BB8632] tracking-wider mb-1">現在の累計執務時間（執務室連動）</p>
                 <p className="text-xl font-bold text-[#F3ECD8]">{totalHours.toFixed(1)} 時間</p>
                 <p className="text-xs text-[#F3ECD8]/80 mt-1">現在の称号：<span className="text-[#BB8632] font-bold">{isFemalePeerage ? currentRank.nameFemale : currentRank.nameMale} ({isFemalePeerage ? currentRank.engFemale : currentRank.engMale})</span></p>
                 {nextRank ? (
@@ -1171,25 +1265,168 @@ export default function Home() {
           </div>
         )}
 
+        {/* 🎵 レコードモーダル（蓄音機 / YouTube / Spotify 画面内再生対応） */}
         {isRecordModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
-            <div className="w-full max-w-md rounded-2xl p-6 shadow-2xl border relative text-[#F3ECD8]" style={{ backgroundColor: 'rgba(59, 18, 24, 0.95)', borderColor: '#BB8632' }}>
+          <div onClick={(e) => e.stopPropagation()} className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md cursor-default">
+            <div className="w-full max-w-md rounded-2xl p-6 shadow-2xl border relative text-[#F3ECD8] max-h-[90vh] overflow-y-auto" style={{ backgroundColor: 'rgba(59, 18, 24, 0.96)', borderColor: '#BB8632' }}>
               <div className="flex justify-between items-center mb-4 pb-2 border-b border-[#BB8632]/40">
                 <h2 className="text-lg font-bold text-[#F3ECD8]">「どのレコードを流しますか」</h2>
                 <button onClick={() => setIsRecordModalOpen(false)} className="text-xs text-[#BB8632] hover:underline cursor-pointer">閉じる ✖</button>
               </div>
 
-              <div className="space-y-3 my-4">
-                <button onClick={() => handlePlayRecord('Café Jazz', '/cafe-jazz.m4a')} className="w-full flex items-center justify-between p-3 rounded-xl bg-[#2B0C12] border border-[#BB8632]/40 hover:border-[#BB8632] transition text-left group cursor-pointer">
-                  <div>
-                    <p className="font-semibold text-[#F3ECD8] group-hover:text-[#BB8632]">Café Jazz</p>
-                    <p className="text-[10px] text-[#F3ECD8]/70">優雅で心地よいジャズの音源</p>
-                  </div>
-                  <span className="text-[#BB8632] text-xs font-bold">▶ 再生</span>
+              {/* 音源ソース切替タブ */}
+              <div className="flex gap-1.5 mb-4">
+                <button
+                  type="button"
+                  onClick={() => setRecordTab('local')}
+                  className={`flex-1 py-1.5 rounded text-xs font-bold border transition cursor-pointer ${
+                    recordTab === 'local'
+                      ? 'bg-[#BB8632] text-[#2B0C12] border-[#BB8632]'
+                      : 'bg-[#2B0C12] text-[#F3ECD8] border-[#BB8632]/40 hover:border-[#BB8632]'
+                  }`}
+                >
+                  蓄音機
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRecordTab('youtube')}
+                  className={`flex-1 py-1.5 rounded text-xs font-bold border transition cursor-pointer ${
+                    recordTab === 'youtube'
+                      ? 'bg-[#BB8632] text-[#2B0C12] border-[#BB8632]'
+                      : 'bg-[#2B0C12] text-[#F3ECD8] border-[#BB8632]/40 hover:border-[#BB8632]'
+                  }`}
+                >
+                  YouTube
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRecordTab('spotify')}
+                  className={`flex-1 py-1.5 rounded text-xs font-bold border transition cursor-pointer ${
+                    recordTab === 'spotify'
+                      ? 'bg-[#BB8632] text-[#2B0C12] border-[#BB8632]'
+                      : 'bg-[#2B0C12] text-[#F3ECD8] border-[#BB8632]/40 hover:border-[#BB8632]'
+                  }`}
+                >
+                  Spotify
                 </button>
               </div>
 
-              <div className="flex justify-end mt-6">
+              {/* ① 邸宅の蓄音機 */}
+              {recordTab === 'local' && (
+                <div className="space-y-3 my-2">
+                  <button onClick={() => handlePlayRecord('Café Jazz', '/cafe-jazz.m4a')} className="w-full flex items-center justify-between p-3 rounded-xl bg-[#2B0C12] border border-[#BB8632]/40 hover:border-[#BB8632] transition text-left group cursor-pointer">
+                    <div>
+                      <p className="font-semibold text-[#F3ECD8] group-hover:text-[#BB8632]">Café Jazz</p>
+                      <p className="text-[10px] text-[#F3ECD8]/70">優雅で心地よいジャズの音源</p>
+                    </div>
+                    <span className="text-[#BB8632] text-xs font-bold">▶ 再生</span>
+                  </button>
+                </div>
+              )}
+
+              {/* ② YouTube 再生 */}
+              {recordTab === 'youtube' && (
+                <div className="space-y-3 my-2">
+                  <form onSubmit={handlePlayEmbeddedMedia} className="flex flex-col gap-2">
+                    <label className="text-[11px] text-[#BB8632] font-bold">YouTubeの動画・再生リストURL</label>
+                    <div className="flex gap-2">
+                      <input
+                        type="url"
+                        value={mediaUrlInput}
+                        onChange={(e) => setMediaUrlInput(e.target.value)}
+                        placeholder="https://www.youtube.com/watch?v=..."
+                        className="flex-1 min-w-0 px-3 py-2 rounded bg-[#2B0C12] border border-[#BB8632]/55 text-xs text-[#F3ECD8] placeholder-[#F3ECD8]/40 outline-none focus:border-[#BB8632]"
+                      />
+                      <button
+                        type="submit"
+                        className="px-3.5 py-2 shrink-0 rounded bg-[#BB8632] text-[#2B0C12] font-bold text-xs hover:bg-[#D49E4B] transition cursor-pointer"
+                      >
+                        再生
+                      </button>
+                    </div>
+                  </form>
+
+                  <div className="pt-2 border-t border-[#BB8632]/25">
+                    <p className="text-[10px] text-[#F3ECD8]/70 mb-1.5">おすすめ書斎BGM</p>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handlePlayPresetMedia({
+                          type: 'youtube',
+                          title: 'Lofi Study & Rain',
+                          embedUrl: 'https://www.youtube.com/embed/jfKfPfyJRdk?autoplay=1',
+                        })
+                      }
+                      className="w-full flex items-center justify-between p-2.5 rounded-lg bg-[#2B0C12] border border-[#BB8632]/40 hover:border-[#BB8632] text-left transition cursor-pointer"
+                    >
+                      <span className="text-xs text-[#F3ECD8]">lofi hip hop radio - beats to study</span>
+                      <span className="text-[#BB8632] text-xs font-bold">▶ 再生</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* ③ Spotify 再生 */}
+              {recordTab === 'spotify' && (
+                <div className="space-y-3 my-2">
+                  <form onSubmit={handlePlayEmbeddedMedia} className="flex flex-col gap-2">
+                    <label className="text-[11px] text-[#BB8632] font-bold">Spotifyの曲・プレイリストURL</label>
+                    <div className="flex gap-2">
+                      <input
+                        type="url"
+                        value={mediaUrlInput}
+                        onChange={(e) => setMediaUrlInput(e.target.value)}
+                        placeholder="https://open.spotify.com/playlist/..."
+                        className="flex-1 min-w-0 px-3 py-2 rounded bg-[#2B0C12] border border-[#BB8632]/55 text-xs text-[#F3ECD8] placeholder-[#F3ECD8]/40 outline-none focus:border-[#BB8632]"
+                      />
+                      <button
+                        type="submit"
+                        className="px-3.5 py-2 shrink-0 rounded bg-[#BB8632] text-[#2B0C12] font-bold text-xs hover:bg-[#D49E4B] transition cursor-pointer"
+                      >
+                        再生
+                      </button>
+                    </div>
+                  </form>
+
+                  <div className="pt-2 border-t border-[#BB8632]/25">
+                    <p className="text-[10px] text-[#F3ECD8]/70 mb-1.5">おすすめクラシック・書斎用</p>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handlePlayPresetMedia({
+                          type: 'spotify',
+                          title: 'Classical Study (Spotify)',
+                          embedUrl: 'https://open.spotify.com/embed/playlist/37i9dQZF1DX8NTLI2TtZa6?utm_source=generator&theme=0',
+                        })
+                      }
+                      className="w-full flex items-center justify-between p-2.5 rounded-lg bg-[#2B0C12] border border-[#BB8632]/40 hover:border-[#BB8632] text-left transition cursor-pointer"
+                    >
+                      <span className="text-xs text-[#F3ECD8]">Classical Essentials</span>
+                      <span className="text-[#BB8632] text-xs font-bold">▶ 再生</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* モーダル内プレビュープレイヤー */}
+              {embeddedMedia && (
+                <div className="mt-4 rounded-xl overflow-hidden border border-[#BB8632]/60 bg-[#2B0C12]">
+                  <iframe
+                    src={embeddedMedia.embedUrl}
+                    title={embeddedMedia.title}
+                    width="100%"
+                    height={embeddedMedia.type === 'spotify' ? '152' : '180'}
+                    allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+                    loading="lazy"
+                    className="border-0 block"
+                  />
+                </div>
+              )}
+
+              <div className="flex justify-between items-center mt-6">
+                {(isPlayingRecord || embeddedMedia) ? (
+                  <button onClick={handleStopRecord} className="px-3 py-2 bg-[#561B24] text-[#F3ECD8] border border-[#BB8632]/50 rounded-lg text-xs hover:bg-[#6B212B] transition cursor-pointer">再生停止</button>
+                ) : <div />}
                 <button onClick={() => setIsRecordModalOpen(false)} className="px-4 py-2 bg-[#2B0C12] text-[#F3ECD8] border border-[#BB8632]/50 rounded-lg text-xs hover:bg-[#3B1218] transition cursor-pointer">閉じる</button>
               </div>
             </div>
