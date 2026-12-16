@@ -110,6 +110,7 @@ interface EmbeddedMedia {
   type: 'youtube' | 'spotify';
   title: string;
   embedUrl: string;
+  externalUrl?: string;
 }
 
 const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
@@ -153,6 +154,136 @@ const playGrandfatherClockChime = (count = 3) => {
   playOnce();
 };
 
+// 🎄 季節に合わせたおすすめBGM（YouTube & Spotify）を取得
+const getSeasonalRecommendations = () => {
+  const month = new Date().getMonth() + 1;
+
+  // 12月：クリスマス・聖夜シーズン
+  if (month === 12) {
+    return {
+      seasonLabel: '🎄 聖夜の書斎BGM（クリスマス特集）',
+      youtubeList: [
+        {
+          type: 'youtube' as const,
+          title: 'Christmas Jazz & Fireplace（暖炉と聖夜のジャズ）',
+          embedUrl: 'https://www.youtube.com/embed/videoseries?list=PL4fGSI1pDJn5rWtjUbdWY8H9p9sY1x5g0&autoplay=1',
+          externalUrl: 'https://www.youtube.com/results?search_query=christmas+jazz+fireplace+instrumental',
+        },
+        {
+          type: 'youtube' as const,
+          title: 'Classical Christmas Piano（静かな聖夜のピアノ曲集）',
+          embedUrl: 'https://www.youtube.com/embed/5qap5aO4i9A?autoplay=1',
+          externalUrl: 'https://www.youtube.com/results?search_query=classical+christmas+piano+study+bgm',
+        },
+      ],
+      spotifyList: [
+        {
+          type: 'spotify' as const,
+          title: 'Christmas Classics（王道クリスマス名曲集）',
+          embedUrl: 'https://open.spotify.com/embed/playlist/37i9dQZF1DX6R7QUWePReA?utm_source=generator&theme=0',
+          externalUrl: 'https://open.spotify.com/playlist/37i9dQZF1DX6R7QUWePReA',
+        },
+        {
+          type: 'spotify' as const,
+          title: 'Cozy Christmas Jazz（温かいクリスマスジャズ）',
+          embedUrl: 'https://open.spotify.com/embed/playlist/37i9dQZF1DX4sWSpwq3LiO?utm_source=generator&theme=0',
+          externalUrl: 'https://open.spotify.com/playlist/37i9dQZF1DX4sWSpwq3LiO',
+        },
+      ],
+    };
+  }
+
+  // 1月〜2月：厳冬・雪の書斎シーズン
+  if (month === 1 || month === 2) {
+    return {
+      seasonLabel: '❄️ 冬の書斎BGM（静寂と暖炉の旋律）',
+      youtubeList: [
+        {
+          type: 'youtube' as const,
+          title: 'Winter Classical Piano & Snow（雪夜のクラシックピアノ）',
+          embedUrl: 'https://www.youtube.com/embed/videoseries?list=PL4fGSI1pDJn5rWtjUbdWY8H9p9sY1x5g0&autoplay=1',
+          externalUrl: 'https://www.youtube.com/results?search_query=winter+classical+piano+study+bgm',
+        },
+      ],
+      spotifyList: [
+        {
+          type: 'spotify' as const,
+          title: 'Peaceful Piano（静かな冬のピアノ曲集）',
+          embedUrl: 'https://open.spotify.com/embed/playlist/37i9dQZF1DX4sWSpwq3LiO?utm_source=generator&theme=0',
+          externalUrl: 'https://open.spotify.com/playlist/37i9dQZF1DX4sWSpwq3LiO',
+        },
+      ],
+    };
+  }
+
+  // 3月〜5月：春・新緑の書斎シーズン
+  if (month >= 3 && month <= 5) {
+    return {
+      seasonLabel: '🌸 春の書斎BGM（柔らかな陽光と新緑）',
+      youtubeList: [
+        {
+          type: 'youtube' as const,
+          title: 'Spring Morning Classical（春の朝のクラシック名曲）',
+          embedUrl: 'https://www.youtube.com/embed/videoseries?list=PL4fGSI1pDJn5rWtjUbdWY8H9p9sY1x5g0&autoplay=1',
+          externalUrl: 'https://www.youtube.com/results?search_query=spring+morning+classical+study+bgm',
+        },
+      ],
+      spotifyList: [
+        {
+          type: 'spotify' as const,
+          title: 'Spring Classical（春のクラシック書斎用）',
+          embedUrl: 'https://open.spotify.com/embed/playlist/37i9dQZF1DX8NTLI2TtZa6?utm_source=generator&theme=0',
+          externalUrl: 'https://open.spotify.com/playlist/37i9dQZF1DX8NTLI2TtZa6',
+        },
+      ],
+    };
+  }
+
+  // 6月〜8月：夏・雨音と涼風の書斎シーズン
+  if (month >= 6 && month <= 8) {
+    return {
+      seasonLabel: '🌿 夏の書斎BGM（雨音と涼やかな旋律）',
+      youtubeList: [
+        {
+          type: 'youtube' as const,
+          title: 'Rainy Night Jazz & Piano（雨夜のジャズとピアノ）',
+          embedUrl: 'https://www.youtube.com/embed/videoseries?list=PL4fGSI1pDJn5rWtjUbdWY8H9p9sY1x5g0&autoplay=1',
+          externalUrl: 'https://www.youtube.com/results?search_query=rainy+night+jazz+piano+study',
+        },
+      ],
+      spotifyList: [
+        {
+          type: 'spotify' as const,
+          title: 'Jazz in the Rain（雨の日の書斎ジャズ）',
+          embedUrl: 'https://open.spotify.com/embed/playlist/37i9dQZF1DXbvABJXBIyiY?utm_source=generator&theme=0',
+          externalUrl: 'https://open.spotify.com/playlist/37i9dQZF1DXbvABJXBIyiY',
+        },
+      ],
+    };
+  }
+
+  // 9月〜11月：秋・夜長の書斎シーズン
+  return {
+    seasonLabel: '🍁 秋の書斎BGM（夜長の読書と弦楽）',
+    youtubeList: [
+      {
+        type: 'youtube' as const,
+        title: 'Autumn Dark Academia Classical（秋の夜長のクラシック）',
+        embedUrl: 'https://www.youtube.com/embed/videoseries?list=PL4fGSI1pDJn5rWtjUbdWY8H9p9sY1x5g0&autoplay=1',
+        externalUrl: 'https://www.youtube.com/results?search_query=autumn+dark+academia+classical+music',
+      },
+    ],
+    spotifyList: [
+      {
+        type: 'spotify' as const,
+        title: 'Dark Academia Classical（秋の書斎クラシック）',
+        embedUrl: 'https://open.spotify.com/embed/playlist/37i9dQZF1DX17GkScaAekA?utm_source=generator&theme=0',
+        externalUrl: 'https://open.spotify.com/playlist/37i9dQZF1DX17GkScaAekA',
+      },
+    ],
+  };
+};
+
 // 🎵 YouTube / Spotify URL を埋め込み用URLに変換する関数
 const parseMediaUrl = (rawUrl: string): EmbeddedMedia | null => {
   const url = rawUrl.trim();
@@ -167,6 +298,7 @@ const parseMediaUrl = (rawUrl: string): EmbeddedMedia | null => {
       type: 'youtube',
       title: 'YouTube レコード',
       embedUrl: `https://www.youtube.com/embed/${ytMatch[1]}?autoplay=1&loop=1&playlist=${ytMatch[1]}`,
+      externalUrl: url,
     };
   }
 
@@ -177,6 +309,7 @@ const parseMediaUrl = (rawUrl: string): EmbeddedMedia | null => {
       type: 'youtube',
       title: 'YouTube プレイリスト',
       embedUrl: `https://www.youtube.com/embed/videoseries?list=${ytListMatch[1]}&autoplay=1`,
+      externalUrl: url,
     };
   }
 
@@ -189,6 +322,7 @@ const parseMediaUrl = (rawUrl: string): EmbeddedMedia | null => {
       type: 'spotify',
       title: 'Spotify レコード',
       embedUrl: `https://open.spotify.com/embed/${spMatch[1]}/${spMatch[2]}?utm_source=generator&theme=0`,
+      externalUrl: `https://open.spotify.com/${spMatch[1]}/${spMatch[2]}`,
     };
   }
 
@@ -334,6 +468,7 @@ export default function Home() {
   const [isPeerageModalOpen, setIsPeerageModalOpen] = useState<boolean>(false);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const seasonalBGM = getSeasonalRecommendations();
 
   // ✨ 邸宅に入って10秒後に初期挨拶がフワッと消えるタイマー
   useEffect(() => {
@@ -1073,8 +1208,8 @@ export default function Home() {
           {embeddedMedia && (
             <div className="w-full max-w-xs mt-2 rounded-lg border border-[#BB8632] overflow-hidden shadow-xl" style={{ backgroundColor: 'rgba(43, 12, 18, 0.94)' }}>
               <div className="px-3 py-1 flex items-center justify-between border-b border-[#BB8632]/40 text-[11px]">
-                <span className="text-[#BB8632] font-bold">🎵 {embeddedMedia.title}</span>
-                <button onClick={handleStopRecord} className="text-[#F3ECD8] hover:text-[#BB8632] cursor-pointer font-bold">閉じる ✖</button>
+                <span className="text-[#BB8632] font-bold truncate max-w-[180px]">🎵 {embeddedMedia.title}</span>
+                <button onClick={handleStopRecord} className="text-[#F3ECD8] hover:text-[#BB8632] cursor-pointer font-bold shrink-0">閉じる ✖</button>
               </div>
               <iframe
                 src={embeddedMedia.embedUrl}
@@ -1085,6 +1220,21 @@ export default function Home() {
                 loading="lazy"
                 className="border-0 block"
               />
+              {embeddedMedia.externalUrl && (
+                <div className="px-3 py-1 bg-[#1D070B] border-t border-[#BB8632]/30 flex justify-between items-center text-[10px]">
+                  <span className="text-[#F3ECD8]/65">
+                    {embeddedMedia.type === 'spotify' ? '※埋め込みは試聴用です' : '別画面で開く場合'}
+                  </span>
+                  <a
+                    href={embeddedMedia.externalUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[#BB8632] font-bold hover:underline"
+                  >
+                    {embeddedMedia.type === 'spotify' ? 'Spotifyでフル再生 ↗' : 'YouTubeで開く ↗'}
+                  </a>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -1179,12 +1329,12 @@ export default function Home() {
             bgStyle={{ backgroundColor: 'rgba(59, 18, 24, 0.92)' }}
             cornerSize={20}
           >
-            {/* 🕯️ 執務室（旧：タイマー） */}
+            {/* 📚 書斎（旧：タイマー） */}
             <a href="/timer" onClick={(e) => handleNavigate(e, '/timer')} className="flex flex-col items-center group cursor-pointer">
               <div className="gothic-dock-item w-11 h-11 sm:w-12 sm:h-12 rounded-full overflow-hidden border-2 flex items-center justify-center bg-[#2B0C12]" style={{ borderColor: '#BB8632' }}>
-                <img src="/icon-timer.jpg" alt="執務室" className="w-full h-full object-cover" />
+                <img src="/icon-timer.jpg" alt="書斎" className="w-full h-full object-cover" />
               </div>
-              <span className="text-[10px] mt-1 text-[#F3ECD8] group-hover:text-[#BB8632] transition">執務室</span>
+              <span className="text-[10px] mt-1 text-[#F3ECD8] group-hover:text-[#BB8632] transition">書斎</span>
             </a>
 
             {/* ⏰ アラーム */}
@@ -1222,7 +1372,7 @@ export default function Home() {
               </div>
 
               <div className="mb-5 p-3 rounded-xl bg-[#2B0C12]/60 border border-[#BB8632]/40 text-center">
-                <p className="text-xs text-[#BB8632] tracking-wider mb-1">現在の累計執務時間（執務室連動）</p>
+                <p className="text-xs text-[#BB8632] tracking-wider mb-1">現在の累計時間（書斎連動）</p>
                 <p className="text-xl font-bold text-[#F3ECD8]">{totalHours.toFixed(1)} 時間</p>
                 <p className="text-xs text-[#F3ECD8]/80 mt-1">現在の称号：<span className="text-[#BB8632] font-bold">{isFemalePeerage ? currentRank.nameFemale : currentRank.nameMale} ({isFemalePeerage ? currentRank.engFemale : currentRank.engMale})</span></p>
                 {nextRank ? (
@@ -1346,22 +1496,19 @@ export default function Home() {
                     </div>
                   </form>
 
-                  <div className="pt-2 border-t border-[#BB8632]/25">
-                    <p className="text-[10px] text-[#F3ECD8]/70 mb-1.5">おすすめ書斎BGM</p>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handlePlayPresetMedia({
-                          type: 'youtube',
-                          title: 'Lofi Study & Rain',
-                          embedUrl: 'https://www.youtube.com/embed/jfKfPfyJRdk?autoplay=1',
-                        })
-                      }
-                      className="w-full flex items-center justify-between p-2.5 rounded-lg bg-[#2B0C12] border border-[#BB8632]/40 hover:border-[#BB8632] text-left transition cursor-pointer"
-                    >
-                      <span className="text-xs text-[#F3ECD8]">lofi hip hop radio - beats to study</span>
-                      <span className="text-[#BB8632] text-xs font-bold">▶ 再生</span>
-                    </button>
+                  <div className="pt-2 border-t border-[#BB8632]/25 space-y-2">
+                    <p className="text-[10px] text-[#BB8632] font-bold">{seasonalBGM.seasonLabel}</p>
+                    {seasonalBGM.youtubeList.map((item, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => handlePlayPresetMedia(item)}
+                        className="w-full flex items-center justify-between p-2.5 rounded-lg bg-[#2B0C12] border border-[#BB8632]/40 hover:border-[#BB8632] text-left transition cursor-pointer gap-2"
+                      >
+                        <span className="text-xs text-[#F3ECD8] truncate">{item.title}</span>
+                        <span className="text-[#BB8632] text-xs font-bold shrink-0">▶ 再生</span>
+                      </button>
+                    ))}
                   </div>
                 </div>
               )}
@@ -1388,22 +1535,32 @@ export default function Home() {
                     </div>
                   </form>
 
-                  <div className="pt-2 border-t border-[#BB8632]/25">
-                    <p className="text-[10px] text-[#F3ECD8]/70 mb-1.5">おすすめクラシック・書斎用</p>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handlePlayPresetMedia({
-                          type: 'spotify',
-                          title: 'Classical Study (Spotify)',
-                          embedUrl: 'https://open.spotify.com/embed/playlist/37i9dQZF1DX8NTLI2TtZa6?utm_source=generator&theme=0',
-                        })
-                      }
-                      className="w-full flex items-center justify-between p-2.5 rounded-lg bg-[#2B0C12] border border-[#BB8632]/40 hover:border-[#BB8632] text-left transition cursor-pointer"
-                    >
-                      <span className="text-xs text-[#F3ECD8]">Classical Essentials</span>
-                      <span className="text-[#BB8632] text-xs font-bold">▶ 再生</span>
-                    </button>
+                  <div className="pt-2 border-t border-[#BB8632]/25 space-y-2">
+                    <p className="text-[10px] text-[#BB8632] font-bold">{seasonalBGM.seasonLabel}</p>
+                    {seasonalBGM.spotifyList.map((item, idx) => (
+                      <div key={idx} className="rounded-lg bg-[#2B0C12] border border-[#BB8632]/40 p-2.5 flex flex-col gap-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs text-[#F3ECD8] truncate">{item.title}</span>
+                          <button
+                            type="button"
+                            onClick={() => handlePlayPresetMedia(item)}
+                            className="text-[#BB8632] text-xs font-bold shrink-0 hover:underline cursor-pointer"
+                          >
+                            ▶ 試聴
+                          </button>
+                        </div>
+                        {item.externalUrl && (
+                          <a
+                            href={item.externalUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-[10px] text-[#BB8632]/85 hover:text-[#BB8632] hover:underline self-end"
+                          >
+                            Spotifyアプリ / Webでフル再生する ↗
+                          </a>
+                        )}
+                      </div>
+                    ))}
                   </div>
                 </div>
               )}
@@ -1420,6 +1577,23 @@ export default function Home() {
                     loading="lazy"
                     className="border-0 block"
                   />
+                  {embeddedMedia.externalUrl && (
+                    <div className="px-3 py-1.5 bg-[#1A070B] border-t border-[#BB8632]/30 flex justify-between items-center text-[11px]">
+                      <span className="text-[#F3ECD8]/70">
+                        {embeddedMedia.type === 'spotify'
+                          ? '※画面内埋め込みは30秒試聴のみとなります'
+                          : '動画が見られない場合はこちらから'}
+                      </span>
+                      <a
+                        href={embeddedMedia.externalUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-[#BB8632] font-bold hover:underline shrink-0"
+                      >
+                        {embeddedMedia.type === 'spotify' ? 'フル尺で聴く ↗' : 'YouTubeで開く ↗'}
+                      </a>
+                    </div>
+                  )}
                 </div>
               )}
 
