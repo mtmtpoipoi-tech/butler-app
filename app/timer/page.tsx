@@ -26,7 +26,6 @@ const BGM_LIST = [
 
 const ACTIVITY_LIST = ['勉強', '仕事', '作業', '読書', '創作'];
 const WORK_MINUTE_OPTIONS = Array.from({ length: 180 }, (_, i) => i + 1); // 1〜180分
-const BREAK_MINUTE_OPTIONS = Array.from({ length: 61 }, (_, i) => i); // 0〜60分
 
 interface TodoItem {
   category: string;
@@ -38,7 +37,6 @@ export default function TimerPage() {
   const router = useRouter();
   const [currentMode, setCurrentMode] = useState<TimerMode>('pomodoro25');
   const [customWorkMinutes, setCustomWorkMinutes] = useState<number>(45);
-  const [customBreakMinutes, setCustomBreakMinutes] = useState<number>(10);
 
   const [isBreak, setIsBreak] = useState<boolean>(false);
   const [timeLeft, setTimeLeft] = useState<number>(POMODORO_CONFIG.workSeconds);
@@ -92,16 +90,14 @@ export default function TimerPage() {
     return POMODORO_CONFIG.workSeconds;
   };
 
-  const getActiveBreakSeconds = (mode = currentMode, breakMin = customBreakMinutes): number | null => {
-    if (mode === 'custom') return breakMin > 0 ? breakMin * 60 : null;
+  const getActiveBreakSeconds = (mode = currentMode): number | null => {
+    if (mode === 'custom') return null;
     return POMODORO_CONFIG.breakSeconds;
   };
 
   const getActiveModeTitle = () => {
     if (currentMode === 'custom') {
-      return customBreakMinutes > 0
-        ? `自由設定 (${customWorkMinutes}分/${customBreakMinutes}分)`
-        : `自由設定 (${customWorkMinutes}分)`;
+      return `自由時間設定 (${customWorkMinutes}分)`;
     }
     return POMODORO_CONFIG.name;
   };
@@ -150,7 +146,7 @@ export default function TimerPage() {
     setIsRunning(false);
     setIsBreak(false);
     setTimeLeft(getActiveWorkSeconds(currentMode, customWorkMinutes));
-  }, [currentMode, customWorkMinutes, customBreakMinutes]);
+  }, [currentMode, customWorkMinutes]);
 
   useEffect(() => {
     const requestWakeLock = async () => {
@@ -232,7 +228,7 @@ export default function TimerPage() {
       setIsRunning(false);
       try { new Audio('/dragon-studio-bell-ring-390294.mp3').play().catch(() => {}); } catch (e) {}
 
-      const breakSec = getActiveBreakSeconds(currentMode, customBreakMinutes);
+      const breakSec = getActiveBreakSeconds(currentMode);
       if (isBreak) {
         setIsBreak(false);
         setTimeLeft(getActiveWorkSeconds(currentMode, customWorkMinutes));
@@ -242,7 +238,7 @@ export default function TimerPage() {
       }
     }
     return () => clearInterval(timer);
-  }, [isRunning, timeLeft, isBreak, currentMode, customWorkMinutes, customBreakMinutes, selectedActivity]);
+  }, [isRunning, timeLeft, isBreak, currentMode, customWorkMinutes, selectedActivity]);
 
   const formatTime = (seconds: number) => `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
 
@@ -503,8 +499,8 @@ export default function TimerPage() {
         {isRunning ? (
           <div className="relative z-10 w-full max-w-lg flex flex-col items-center text-center px-4 py-8">
             <div className="absolute top-4 left-6 flex items-center gap-3">
-              <button onClick={toggleTimer} type="button" className="px-4 py-1.5 rounded-lg text-xs font-bold text-[#F3ECD8] bg-black/50 hover:bg-black/70 border border-[#BB8632]/60 backdrop-blur-md cursor-pointer shadow-lg z-20">
-                ⏸ 一時停止して設定へ戻る
+              <button onClick={toggleTimer} type="button" className="px-4 py-1.5 rounded-lg text-xs font-bold tracking-wider text-[#F3ECD8] bg-black/50 hover:bg-black/70 border border-[#BB8632]/60 backdrop-blur-md cursor-pointer shadow-lg z-20 lowercase">
+                ⏸ paused
               </button>
             </div>
 
@@ -574,11 +570,11 @@ export default function TimerPage() {
               <div className="text-5xl font-extrabold tracking-widest mb-8">{formatTime(timeLeft)}</div>
 
               <div className="flex justify-center space-x-4 mb-8">
-                <button onClick={toggleTimer} type="button" className="gothic-btn px-8 py-3 rounded-xl text-lg font-bold tracking-wider cursor-pointer" style={{ background: 'linear-gradient(180deg, #A46D37 0%, #8A5A2D 100%)', color: '#F3ECD8', border: '1px solid #BB8632' }}>
-                  {isBreak ? '休憩開始' : `${selectedActivity}開始`}
+                <button onClick={toggleTimer} type="button" className="gothic-btn px-8 py-3 rounded-xl text-lg font-bold tracking-wider cursor-pointer lowercase" style={{ background: 'linear-gradient(180deg, #A46D37 0%, #8A5A2D 100%)', color: '#F3ECD8', border: '1px solid #BB8632' }}>
+                  start
                 </button>
-                <button onClick={handleReset} type="button" className="gothic-btn px-6 py-3 rounded-xl text-lg font-bold tracking-wider cursor-pointer" style={{ background: 'linear-gradient(180deg, #3B1218 0%, #2A0C11 100%)', color: '#F3ECD8', border: '1px solid rgba(187, 134, 50, 0.5)' }}>
-                  リセット
+                <button onClick={handleReset} type="button" className="gothic-btn px-6 py-3 rounded-xl text-lg font-bold tracking-wider cursor-pointer lowercase" style={{ background: 'linear-gradient(180deg, #3B1218 0%, #2A0C11 100%)', color: '#F3ECD8', border: '1px solid rgba(187, 134, 50, 0.5)' }}>
+                  reset
                 </button>
               </div>
 
@@ -593,77 +589,48 @@ export default function TimerPage() {
                   >
                     {POMODORO_CONFIG.name}
                   </button>
-
-                  <button
-                    onClick={() => setCurrentMode('custom')}
-                    type="button"
-                    className="gothic-btn w-full py-3 px-4 rounded-xl text-base font-medium text-left transition cursor-pointer"
-                    style={{ background: currentMode === 'custom' && !isBreak ? 'linear-gradient(180deg, #A46D37 0%, #8A5A2D 100%)' : 'linear-gradient(180deg, #3B1218 0%, #2A0C11 100%)', color: '#F3ECD8', border: currentMode === 'custom' && !isBreak ? '1px solid #BB8632' : '1px solid rgba(187, 134, 50, 0.3)' }}
-                  >
-                    自由設定（スクロールして選択）
-                  </button>
                 </div>
 
-                {/* 📱 スマホのアラーム設定のように下にスクロールしてタップ選択する自由時間欄 */}
-                <div className="mt-4 rounded-2xl p-3.5 bg-[#2A0C11]/90 border border-[#BB8632]/50 text-left">
+                {/* 📱 自由時間設定自体を選択できるスクロール欄（集中時間のみ） */}
+                <div
+                  onClick={() => setCurrentMode('custom')}
+                  className={`mt-3 rounded-2xl p-3.5 text-left transition cursor-pointer ${
+                    currentMode === 'custom' && !isBreak
+                      ? 'bg-[#2A0C11]/95 border-2 border-[#BB8632] shadow-lg'
+                      : 'bg-[#2A0C11]/75 border border-[#BB8632]/40 hover:border-[#BB8632]/80'
+                  }`}
+                >
                   <div className="flex justify-between items-center mb-2">
                     <span className="text-xs font-bold text-[#BB8632]">⏱️ 自由時間設定（スクロール＆タップ）</span>
-                    <span className="text-[11px] text-[#F3ECD8]/80">
-                      集中 {customWorkMinutes}分 / 休憩 {customBreakMinutes}分
+                    <span className="text-[11px] text-[#F3ECD8]/90 font-bold">
+                      集中 {customWorkMinutes}分
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <p className="text-[11px] text-[#F3ECD8]/75 text-center mb-1">集中時間（分）</p>
-                      <div className="alarm-wheel-scroll h-32 overflow-y-auto rounded-xl bg-[#1A0609] border border-[#BB8632]/40 py-1">
-                        {WORK_MINUTE_OPTIONS.map((m) => {
-                          const active = customWorkMinutes === m;
-                          return (
-                            <button
-                              key={m}
-                              type="button"
-                              onClick={() => {
-                                setCustomWorkMinutes(m);
-                                setCurrentMode('custom');
-                              }}
-                              className={`alarm-wheel-item w-full py-1.5 text-center text-xs transition cursor-pointer ${
-                                active
-                                  ? 'bg-[#BB8632] text-[#240A0E] font-extrabold'
-                                  : 'text-[#F3ECD8]/80 hover:bg-[#3B1218]'
-                              }`}
-                            >
-                              {m} 分
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    <div>
-                      <p className="text-[11px] text-[#F3ECD8]/75 text-center mb-1">休憩時間（分）</p>
-                      <div className="alarm-wheel-scroll h-32 overflow-y-auto rounded-xl bg-[#1A0609] border border-[#BB8632]/40 py-1">
-                        {BREAK_MINUTE_OPTIONS.map((m) => {
-                          const active = customBreakMinutes === m;
-                          return (
-                            <button
-                              key={m}
-                              type="button"
-                              onClick={() => {
-                                setCustomBreakMinutes(m);
-                                setCurrentMode('custom');
-                              }}
-                              className={`alarm-wheel-item w-full py-1.5 text-center text-xs transition cursor-pointer ${
-                                active
-                                  ? 'bg-[#BB8632] text-[#240A0E] font-extrabold'
-                                  : 'text-[#F3ECD8]/80 hover:bg-[#3B1218]'
-                              }`}
-                            >
-                              {m === 0 ? 'なし (0分)' : `${m} 分`}
-                            </button>
-                          );
-                        })}
-                      </div>
+                  <div>
+                    <p className="text-[11px] text-[#F3ECD8]/75 text-center mb-1">集中時間（分）</p>
+                    <div className="alarm-wheel-scroll h-32 overflow-y-auto rounded-xl bg-[#1A0609] border border-[#BB8632]/40 py-1">
+                      {WORK_MINUTE_OPTIONS.map((m) => {
+                        const active = customWorkMinutes === m;
+                        return (
+                          <button
+                            key={m}
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setCustomWorkMinutes(m);
+                              setCurrentMode('custom');
+                            }}
+                            className={`alarm-wheel-item w-full py-1.5 text-center text-xs transition cursor-pointer ${
+                              active
+                                ? 'bg-[#BB8632] text-[#240A0E] font-extrabold'
+                                : 'text-[#F3ECD8]/80 hover:bg-[#3B1218]'
+                            }`}
+                          >
+                            {m} 分
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                 </div>
