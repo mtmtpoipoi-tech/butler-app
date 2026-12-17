@@ -3,46 +3,18 @@
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 
-type TimerMode = 'pomodoro25' | 'deep50' | 'min60' | 'min90' | 'min180';
+type TimerMode = 'pomodoro25' | 'custom';
 
 interface ModeConfig {
   name: string;
   workSeconds: number;
   breakSeconds: number | null;
-  butlerMessage: string;
 }
 
-const MODES: Record<TimerMode, ModeConfig> = {
-  pomodoro25: {
-    name: 'ポモドーロ (25分/5分)',
-    workSeconds: 25 * 60,
-    breakSeconds: 5 * 60,
-    butlerMessage: '「主様の努力の足跡は、一秒たりとも混ざり合うことなく、日付ごとに大切にお守りいたします。」',
-  },
-  deep50: {
-    name: 'ディープワーク (50分/10分)',
-    workSeconds: 50 * 60,
-    breakSeconds: 10 * 60,
-    butlerMessage: '「50分の本格的な集中ですね。主様の勉強時間、責任を持ってお守りいたします。」',
-  },
-  min60: {
-    name: '60分 集中',
-    workSeconds: 60 * 60,
-    breakSeconds: null,
-    butlerMessage: '「1時間の長丁場です。マイペースに、確実に積み上げていきましょう。」',
-  },
-  min90: {
-    name: '90分 集中',
-    workSeconds: 90 * 60,
-    breakSeconds: null,
-    butlerMessage: '「1時間半ですね。途中の水分補給も忘れずになさってくださいね。」',
-  },
-  min180: {
-    name: '180分 超集中',
-    workSeconds: 180 * 60,
-    breakSeconds: null,
-    butlerMessage: '「3時間……！大変な覚悟ですね。主様の歩みを全力でサポートいたします。」',
-  },
+const POMODORO_CONFIG: ModeConfig = {
+  name: 'ポモドーロ (25分/5分)',
+  workSeconds: 25 * 60,
+  breakSeconds: 5 * 60,
 };
 
 const BGM_LIST = [
@@ -53,6 +25,8 @@ const BGM_LIST = [
 ];
 
 const ACTIVITY_LIST = ['勉強', '仕事', '作業', '読書', '創作'];
+const WORK_MINUTE_OPTIONS = Array.from({ length: 180 }, (_, i) => i + 1); // 1〜180分
+const BREAK_MINUTE_OPTIONS = Array.from({ length: 61 }, (_, i) => i); // 0〜60分
 
 interface TodoItem {
   category: string;
@@ -63,10 +37,12 @@ interface TodoItem {
 export default function TimerPage() {
   const router = useRouter();
   const [currentMode, setCurrentMode] = useState<TimerMode>('pomodoro25');
+  const [customWorkMinutes, setCustomWorkMinutes] = useState<number>(45);
+  const [customBreakMinutes, setCustomBreakMinutes] = useState<number>(10);
+
   const [isBreak, setIsBreak] = useState<boolean>(false);
-  const [timeLeft, setTimeLeft] = useState<number>(MODES.pomodoro25.workSeconds);
+  const [timeLeft, setTimeLeft] = useState<number>(POMODORO_CONFIG.workSeconds);
   const [isRunning, setIsRunning] = useState<boolean>(false);
-  const [message, setMessage] = useState<string>(MODES.pomodoro25.butlerMessage);
   const [selectedActivity, setSelectedActivity] = useState<string>('勉強');
 
   const [dateTimeStr, setDateTimeStr] = useState<string>('');
@@ -76,9 +52,9 @@ export default function TimerPage() {
 
   const [selectedBgm, setSelectedBgm] = useState<string>(BGM_LIST[0].file);
   const [isScheduleModalOpen, setIsScheduleModalOpen] = useState<boolean>(false);
-  
+
   const [viewDateStr, setViewDateStr] = useState<string>('');
-  
+
   const [allActivitySeconds, setAllActivitySeconds] = useState<Record<string, Record<string, number>>>({});
   const [allActivityLogs, setAllActivityLogs] = useState<Record<string, Record<string, Record<string, number>>>>({});
   const [allMemos, setAllMemos] = useState<Record<string, string>>({});
@@ -88,6 +64,14 @@ export default function TimerPage() {
 
   const [newCategory, setNewCategory] = useState<string>('');
   const [newContent, setNewContent] = useState<string>('');
+
+  // 手入力・スクショ貼付による集中時間加算用の状態
+  const [manualActivity, setManualActivity] = useState<string>('勉強');
+  const [manualMinutes, setManualMinutes] = useState<string>('30');
+  const [manualSeconds, setManualSeconds] = useState<string>('0');
+  const [manualHourSlot, setManualHourSlot] = useState<string>('20:00');
+  const [screenshotPreview, setScreenshotPreview] = useState<string | null>(null);
+  const [screenshotName, setScreenshotName] = useState<string>('');
 
   const hours = [
     '5:00', '6:00', '7:00', '8:00', '9:00', '10:00', '11:00', '12:00',
@@ -101,6 +85,25 @@ export default function TimerPage() {
   const getTodayStr = () => {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+
+  const getActiveWorkSeconds = (mode = currentMode, workMin = customWorkMinutes) => {
+    if (mode === 'custom') return Math.max(1, workMin) * 60;
+    return POMODORO_CONFIG.workSeconds;
+  };
+
+  const getActiveBreakSeconds = (mode = currentMode, breakMin = customBreakMinutes): number | null => {
+    if (mode === 'custom') return breakMin > 0 ? breakMin * 60 : null;
+    return POMODORO_CONFIG.breakSeconds;
+  };
+
+  const getActiveModeTitle = () => {
+    if (currentMode === 'custom') {
+      return customBreakMinutes > 0
+        ? `自由設定 (${customWorkMinutes}分/${customBreakMinutes}分)`
+        : `自由設定 (${customWorkMinutes}分)`;
+    }
+    return POMODORO_CONFIG.name;
   };
 
   useEffect(() => {
@@ -146,9 +149,8 @@ export default function TimerPage() {
   useEffect(() => {
     setIsRunning(false);
     setIsBreak(false);
-    setTimeLeft(MODES[currentMode].workSeconds);
-    setMessage(MODES[currentMode].butlerMessage);
-  }, [currentMode]);
+    setTimeLeft(getActiveWorkSeconds(currentMode, customWorkMinutes));
+  }, [currentMode, customWorkMinutes, customBreakMinutes]);
 
   useEffect(() => {
     const requestWakeLock = async () => {
@@ -230,20 +232,17 @@ export default function TimerPage() {
       setIsRunning(false);
       try { new Audio('/dragon-studio-bell-ring-390294.mp3').play().catch(() => {}); } catch (e) {}
 
+      const breakSec = getActiveBreakSeconds(currentMode, customBreakMinutes);
       if (isBreak) {
-        setMessage('「休憩時間が終了しました。また一緒に頑張りましょう、主様。」');
         setIsBreak(false);
-        setTimeLeft(MODES[currentMode].workSeconds);
-      } else if (MODES[currentMode].breakSeconds !== null) {
-        setMessage('「お疲れ様でした！素晴らしい集中力です。少し休憩になさってください。」');
+        setTimeLeft(getActiveWorkSeconds(currentMode, customWorkMinutes));
+      } else if (breakSec !== null && breakSec > 0) {
         setIsBreak(true);
-        setTimeLeft(MODES[currentMode].breakSeconds);
-      } else {
-        setMessage('「お疲れ様でした！見事な集中力でしたね。本当によく頑張りました。」');
+        setTimeLeft(breakSec);
       }
     }
     return () => clearInterval(timer);
-  }, [isRunning, timeLeft, isBreak, currentMode, selectedActivity]);
+  }, [isRunning, timeLeft, isBreak, currentMode, customWorkMinutes, customBreakMinutes, selectedActivity]);
 
   const formatTime = (seconds: number) => `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
 
@@ -260,8 +259,7 @@ export default function TimerPage() {
     setTimeout(() => {
       setIsRunning(false);
       setIsBreak(false);
-      setTimeLeft(MODES[currentMode].workSeconds);
-      setMessage(MODES[currentMode].butlerMessage);
+      setTimeLeft(getActiveWorkSeconds(currentMode, customWorkMinutes));
       setIsFadingToBlack(false);
       if (audioRef.current) {
         audioRef.current.pause();
@@ -349,6 +347,79 @@ export default function TimerPage() {
     reader.readAsText(file);
   };
 
+  // スクリーンショット画像ファイルを読み込む
+  const handleScreenshotFile = (file?: File) => {
+    if (!file || !file.type.startsWith('image/')) return;
+    setScreenshotName(file.name || 'screenshot.png');
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      if (typeof ev.target?.result === 'string') {
+        setScreenshotPreview(ev.target.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  // クリップボード（Ctrl+V / ペースト）からスクリーンショットを貼り付ける
+  const handlePasteScreenshot = (e: React.ClipboardEvent<HTMLDivElement>) => {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    for (let i = 0; i < items.length; i++) {
+      if (items[i].type.startsWith('image/')) {
+        const file = items[i].getAsFile();
+        if (file) {
+          e.preventDefault();
+          handleScreenshotFile(file);
+          break;
+        }
+      }
+    }
+  };
+
+  // 手入力／スクショ確認後の時間を対象日（viewDateStr）に加算する
+  const handleAddManualTime = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!viewDateStr) return;
+
+    const mins = Math.max(0, parseInt(manualMinutes || '0', 10) || 0);
+    const secs = Math.max(0, parseInt(manualSeconds || '0', 10) || 0);
+    const addedTotalSeconds = mins * 60 + secs;
+
+    if (addedTotalSeconds <= 0) {
+      alert('加算する分または秒を1以上入力してください。');
+      return;
+    }
+
+    const curLife = Number(localStorage.getItem('butler_lifetime_seconds') || '0');
+    localStorage.setItem('butler_lifetime_seconds', String(curLife + addedTotalSeconds));
+
+    setAllActivitySeconds((prev) => {
+      const dayObj = prev[viewDateStr] || {};
+      const nextDay = {
+        ...dayObj,
+        [manualActivity]: (Number(dayObj[manualActivity]) || 0) + addedTotalSeconds,
+      };
+      const nextAll = { ...prev, [viewDateStr]: nextDay };
+      localStorage.setItem('butler_all_activity_seconds', JSON.stringify(nextAll));
+      return nextAll;
+    });
+
+    setAllActivityLogs((prev) => {
+      const dayLogs = prev[viewDateStr] || {};
+      const hLog = dayLogs[manualHourSlot] || {};
+      const nextHLog = {
+        ...hLog,
+        [manualActivity]: (Number(hLog[manualActivity]) || 0) + addedTotalSeconds,
+      };
+      const nextDayLogs = { ...dayLogs, [manualHourSlot]: nextHLog };
+      const nextAllLogs = { ...prev, [viewDateStr]: nextDayLogs };
+      localStorage.setItem('butler_all_activity_detail_logs', JSON.stringify(nextAllLogs));
+      return nextAllLogs;
+    });
+
+    alert(`${viewDateStr} の「${manualActivity}」に ${mins}分(${secs}秒) を加算いたしました。`);
+  };
+
   const updateMemo = (val: string) => {
     if (!viewDateStr) return;
     const next = { ...allMemos, [viewDateStr]: val };
@@ -385,7 +456,6 @@ export default function TimerPage() {
     setAllTodos(nextAll);
     localStorage.setItem('butler_all_schedule_todos', JSON.stringify(nextAll));
   };
-  // 💡 修正箇所：setAll を setAllTodos に正しく修正いたしました
   const deleteTodo = (idx: number) => {
     if (!viewDateStr) return;
     const cur = (allTodos[viewDateStr] || []).filter((_, i) => i !== idx);
@@ -408,6 +478,15 @@ export default function TimerPage() {
         .gothic-btn:hover { filter: brightness(1.15); transform: translateY(-1px); }
         .gothic-btn:active { transform: translateY(1px); }
         audio { height: 32px; border-radius: 8px; filter: invert(0.9) hue-rotate(180deg); width: 100%; }
+
+        /* スマホのアラーム設定風スクロールピッカー */
+        .alarm-wheel-scroll {
+          scroll-snap-type: y mandatory;
+          scrollbar-width: thin;
+        }
+        .alarm-wheel-item {
+          scroll-snap-align: center;
+        }
       `}</style>
 
       <audio ref={audioRef} src={selectedBgm} loop preload="auto" style={{ display: 'none' }} />
@@ -417,7 +496,7 @@ export default function TimerPage() {
         style={{ backgroundImage: isRunning ? "url('/window-forest.jpg')" : "url('/485142.jpg')" }}
       >
         <div className={`absolute inset-0 pointer-events-none transition-all duration-700 ease-in-out ${isRunning ? 'bg-black/10' : 'bg-black/40 backdrop-blur-[1px]'}`} />
-        
+
         <div className={`fixed inset-0 bg-black z-50 pointer-events-none transition-opacity duration-400 ease-in-out ${isFadingToBlack ? 'opacity-100' : 'opacity-0'}`} />
         <div className={`fixed inset-0 bg-black z-50 pointer-events-none transition-opacity duration-400 ${isTransitioning ? 'opacity-100' : 'opacity-0'}`} />
 
@@ -429,19 +508,17 @@ export default function TimerPage() {
               </button>
             </div>
 
-            <div className="mt-12 mb-6 max-w-md bg-black/40 backdrop-blur-md px-6 py-3 rounded-2xl border border-[#BB8632]/40 shadow-2xl">
-              <p className="text-sm sm:text-base leading-relaxed text-[#F3ECD8] font-serif">{message}</p>
-            </div>
-
-            <div className="my-6">
+            <div className="my-8">
               <p className="text-xl sm:text-2xl font-bold tracking-widest text-[#F3ECD8] mb-2">{dateTimeStr || '----年--月--日 (-) --:--:--'}</p>
               <div className="text-7xl sm:text-9xl font-extrabold tracking-widest text-[#F3ECD8] my-4 font-serif">{formatTime(timeLeft)}</div>
-              <p className="text-sm sm:text-base tracking-widest text-[#F3ECD8] font-bold">現在取り組中：{selectedActivity}</p>
+              <p className="text-sm sm:text-base tracking-widest text-[#F3ECD8] font-bold">
+                {isBreak ? '現在休憩中' : `現在取り組中：${selectedActivity}`}
+              </p>
             </div>
 
             <div className="mt-8 w-full max-w-sm rounded-2xl p-3.5 backdrop-blur-md flex flex-col gap-3 bg-black/70 border border-[#BB8632]/50 shadow-2xl z-20">
               <div className="flex flex-col gap-1">
-                <span className="text-xs text-[#F3ECD8] tracking-wider mb-1">🎵 BGM プレイヤー</span>
+                <span className="text-xs text-[#F3ECD8] tracking-wider mb-1">🎵 BGM</span>
                 <select
                   value={selectedBgm}
                   onChange={(e) => setSelectedBgm(e.target.value)}
@@ -468,18 +545,13 @@ export default function TimerPage() {
               <p className="text-base font-bold tracking-widest">{dateTimeStr || '----年--月--日 (-) --:--:--'}</p>
             </div>
 
-            <div className="w-full rounded-2xl p-4 mb-4 shadow-2xl backdrop-blur-md" style={{ backgroundColor: 'rgba(86, 27, 36, 0.9)', border: '1px solid #BB8632' }}>
-              <p className="text-xs font-semibold mb-1 tracking-wider opacity-80">執事からの言葉</p>
-              <p className="text-base leading-relaxed">{message}</p>
-            </div>
-
             <div className="w-full rounded-2xl px-5 py-3 mb-6 shadow-2xl backdrop-blur-md flex flex-col gap-1.5" style={{ backgroundColor: 'rgba(86, 27, 36, 0.9)', border: '1px solid #BB8632' }}>
               <span className="text-xs font-semibold tracking-wider opacity-80">本日の集中実績 (秒単位で保存中)</span>
               <span className="text-sm font-bold tracking-wide text-[#BB8632]">{isMounted ? renderTodaySummary() : '0分 (0秒)'}</span>
             </div>
 
             <div className="w-full rounded-3xl p-8 shadow-2xl text-center backdrop-blur-md" style={{ backgroundColor: 'rgba(86, 27, 36, 0.92)', border: '1px solid #BB8632' }}>
-              <h1 className="text-2xl font-bold mb-1 tracking-wide">{isBreak ? '休憩時間' : MODES[currentMode].name}</h1>
+              <h1 className="text-2xl font-bold mb-1 tracking-wide">{isBreak ? '休憩時間' : getActiveModeTitle()}</h1>
               <p className="text-xs mb-4 tracking-wider opacity-70">{isBreak ? '次のセッションに向けてリラックスしてください' : '主様の集中をサポートいたします'}</p>
 
               {!isBreak && (
@@ -513,22 +585,92 @@ export default function TimerPage() {
               <div className="border-t pt-6 mb-6" style={{ borderColor: 'rgba(187, 134, 50, 0.3)' }}>
                 <p className="text-xs mb-3 text-left tracking-wider opacity-70">モード選択</p>
                 <div className="grid grid-cols-1 gap-2.5">
-                  {(Object.keys(MODES) as TimerMode[]).map((mk) => (
-                    <button
-                      key={mk}
-                      onClick={() => setCurrentMode(mk)}
-                      type="button"
-                      className="gothic-btn w-full py-3 px-4 rounded-xl text-base font-medium text-left transition cursor-pointer"
-                      style={{ background: currentMode === mk && !isBreak ? 'linear-gradient(180deg, #A46D37 0%, #8A5A2D 100%)' : 'linear-gradient(180deg, #3B1218 0%, #2A0C11 100%)', color: '#F3ECD8', border: currentMode === mk && !isBreak ? '1px solid #BB8632' : '1px solid rgba(187, 134, 50, 0.3)' }}
-                    >
-                      {MODES[mk].name}
-                    </button>
-                  ))}
+                  <button
+                    onClick={() => setCurrentMode('pomodoro25')}
+                    type="button"
+                    className="gothic-btn w-full py-3 px-4 rounded-xl text-base font-medium text-left transition cursor-pointer"
+                    style={{ background: currentMode === 'pomodoro25' && !isBreak ? 'linear-gradient(180deg, #A46D37 0%, #8A5A2D 100%)' : 'linear-gradient(180deg, #3B1218 0%, #2A0C11 100%)', color: '#F3ECD8', border: currentMode === 'pomodoro25' && !isBreak ? '1px solid #BB8632' : '1px solid rgba(187, 134, 50, 0.3)' }}
+                  >
+                    {POMODORO_CONFIG.name}
+                  </button>
+
+                  <button
+                    onClick={() => setCurrentMode('custom')}
+                    type="button"
+                    className="gothic-btn w-full py-3 px-4 rounded-xl text-base font-medium text-left transition cursor-pointer"
+                    style={{ background: currentMode === 'custom' && !isBreak ? 'linear-gradient(180deg, #A46D37 0%, #8A5A2D 100%)' : 'linear-gradient(180deg, #3B1218 0%, #2A0C11 100%)', color: '#F3ECD8', border: currentMode === 'custom' && !isBreak ? '1px solid #BB8632' : '1px solid rgba(187, 134, 50, 0.3)' }}
+                  >
+                    自由設定（スクロールして選択）
+                  </button>
+                </div>
+
+                {/* 📱 スマホのアラーム設定のように下にスクロールしてタップ選択する自由時間欄 */}
+                <div className="mt-4 rounded-2xl p-3.5 bg-[#2A0C11]/90 border border-[#BB8632]/50 text-left">
+                  <div className="flex justify-between items-center mb-2">
+                    <span className="text-xs font-bold text-[#BB8632]">⏱️ 自由時間設定（スクロール＆タップ）</span>
+                    <span className="text-[11px] text-[#F3ECD8]/80">
+                      集中 {customWorkMinutes}分 / 休憩 {customBreakMinutes}分
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <p className="text-[11px] text-[#F3ECD8]/75 text-center mb-1">集中時間（分）</p>
+                      <div className="alarm-wheel-scroll h-32 overflow-y-auto rounded-xl bg-[#1A0609] border border-[#BB8632]/40 py-1">
+                        {WORK_MINUTE_OPTIONS.map((m) => {
+                          const active = customWorkMinutes === m;
+                          return (
+                            <button
+                              key={m}
+                              type="button"
+                              onClick={() => {
+                                setCustomWorkMinutes(m);
+                                setCurrentMode('custom');
+                              }}
+                              className={`alarm-wheel-item w-full py-1.5 text-center text-xs transition cursor-pointer ${
+                                active
+                                  ? 'bg-[#BB8632] text-[#240A0E] font-extrabold'
+                                  : 'text-[#F3ECD8]/80 hover:bg-[#3B1218]'
+                              }`}
+                            >
+                              {m} 分
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div>
+                      <p className="text-[11px] text-[#F3ECD8]/75 text-center mb-1">休憩時間（分）</p>
+                      <div className="alarm-wheel-scroll h-32 overflow-y-auto rounded-xl bg-[#1A0609] border border-[#BB8632]/40 py-1">
+                        {BREAK_MINUTE_OPTIONS.map((m) => {
+                          const active = customBreakMinutes === m;
+                          return (
+                            <button
+                              key={m}
+                              type="button"
+                              onClick={() => {
+                                setCustomBreakMinutes(m);
+                                setCurrentMode('custom');
+                              }}
+                              className={`alarm-wheel-item w-full py-1.5 text-center text-xs transition cursor-pointer ${
+                                active
+                                  ? 'bg-[#BB8632] text-[#240A0E] font-extrabold'
+                                  : 'text-[#F3ECD8]/80 hover:bg-[#3B1218]'
+                              }`}
+                            >
+                              {m === 0 ? 'なし (0分)' : `${m} 分`}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </div>
 
               <div className="w-full rounded-2xl p-3 shadow-inner backdrop-blur-md flex flex-col gap-2 border-t pt-4" style={{ borderColor: 'rgba(187, 134, 50, 0.3)' }}>
-                <span className="text-xs text-[#F3ECD8]/85 tracking-wider text-left">🎵 BGM セレクター</span>
+                <span className="text-xs text-[#F3ECD8]/85 tracking-wider text-left">🎵 BGM</span>
                 <select
                   value={selectedBgm}
                   onChange={(e) => setSelectedBgm(e.target.value)}
@@ -545,11 +687,11 @@ export default function TimerPage() {
         {isScheduleModalOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md">
             <div className="w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-2xl p-4 sm:p-6 shadow-2xl border bg-[#2B0C12] border-[#BB8632] text-[#F3ECD8] relative">
-              
+
               <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-[#BB8632]/40 pb-3 mb-4 gap-3">
                 <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
                   <h2 className="text-base sm:text-xl font-bold tracking-widest text-[#F3ECD8]">WORK LOG & SCHEDULE</h2>
-                  
+
                   <div className="flex items-center gap-1.5 bg-[#3B1218] px-3 py-1.5 rounded-lg border border-[#BB8632]">
                     <button onClick={() => handleShiftDate(-1)} type="button" className="text-xs bg-[#2B0C12] text-[#BB8632] px-2 py-0.5 rounded font-bold hover:bg-[#BB8632] hover:text-[#1A070B] transition cursor-pointer">◀ 前日</button>
                     <button onClick={handleResetToToday} type="button" className="text-xs bg-[#BB8632] text-[#1A070B] px-2.5 py-0.5 rounded font-bold hover:brightness-110 transition cursor-pointer">今日</button>
@@ -582,6 +724,109 @@ export default function TimerPage() {
                 <p className="text-xs sm:text-sm font-bold tracking-wider text-[#BB8632]">
                   現在表示している記録の日付： <span className="text-[#F3ECD8] underline text-base ml-1">{viewDateStr}</span>
                 </p>
+              </div>
+
+              {/* ➕ 他アプリスクショ貼付＆手入力で集中時間を加算 */}
+              <div
+                onPaste={handlePasteScreenshot}
+                className="mb-4 bg-[#3B1218] p-3.5 rounded-xl border border-[#BB8632]/60 space-y-3"
+              >
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+                  <p className="text-xs font-bold text-[#BB8632]">⏱️ 集中時間の加算（手入力 / 他アプリスクショ貼付）</p>
+                  <span className="text-[10px] text-[#F3ECD8]/70">枠内をタップして Ctrl+V でスクショ貼り付け、または画像選択</span>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="px-3 py-1.5 bg-[#2B0C12] text-[#BB8632] border border-[#BB8632]/60 font-bold text-xs rounded hover:bg-[#BB8632] hover:text-[#1A070B] transition cursor-pointer">
+                    🖼️ スクショ画像を選ぶ
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) => handleScreenshotFile(e.target.files?.[0])}
+                      className="hidden"
+                    />
+                  </label>
+
+                  {screenshotPreview && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setScreenshotPreview(null);
+                        setScreenshotName('');
+                      }}
+                      className="px-2.5 py-1 bg-[#2B0C12] text-[#F3ECD8]/80 border border-[#BB8632]/30 text-[11px] rounded hover:text-[#BB8632] cursor-pointer"
+                    >
+                      画像を消去 ✕
+                    </button>
+                  )}
+
+                  {screenshotName && (
+                    <span className="text-[11px] text-[#F3ECD8]/75 truncate max-w-[200px]">{screenshotName}</span>
+                  )}
+                </div>
+
+                {screenshotPreview && (
+                  <div className="rounded-lg overflow-hidden border border-[#BB8632]/50 bg-[#1A070B] p-2">
+                    <img
+                      src={screenshotPreview}
+                      alt="貼り付けたスクリーンショット"
+                      className="max-h-48 w-auto mx-auto rounded object-contain"
+                    />
+                  </div>
+                )}
+
+                <form onSubmit={handleAddManualTime} className="flex flex-wrap items-center gap-2">
+                  <select
+                    value={manualActivity}
+                    onChange={(e) => setManualActivity(e.target.value)}
+                    className="px-2.5 py-1.5 rounded bg-[#2B0C12] border border-[#BB8632]/50 text-xs text-[#F3ECD8] outline-none"
+                  >
+                    {ACTIVITY_LIST.map((act) => (
+                      <option key={act} value={act}>{act}</option>
+                    ))}
+                  </select>
+
+                  <select
+                    value={manualHourSlot}
+                    onChange={(e) => setManualHourSlot(e.target.value)}
+                    className="px-2.5 py-1.5 rounded bg-[#2B0C12] border border-[#BB8632]/50 text-xs text-[#F3ECD8] outline-none"
+                  >
+                    {hours.map((h) => (
+                      <option key={h} value={h}>{h} 枠</option>
+                    ))}
+                  </select>
+
+                  <div className="flex items-center gap-1">
+                    <input
+                      type="number"
+                      min={0}
+                      max={999}
+                      value={manualMinutes}
+                      onChange={(e) => setManualMinutes(e.target.value)}
+                      className="w-16 px-2 py-1.5 rounded bg-[#2B0C12] border border-[#BB8632]/50 text-xs text-[#F3ECD8] text-right outline-none"
+                    />
+                    <span className="text-xs text-[#F3ECD8]/80">分</span>
+                  </div>
+
+                  <div className="flex items-center gap-1">
+                    <input
+                      type="number"
+                      min={0}
+                      max={59}
+                      value={manualSeconds}
+                      onChange={(e) => setManualSeconds(e.target.value)}
+                      className="w-16 px-2 py-1.5 rounded bg-[#2B0C12] border border-[#BB8632]/50 text-xs text-[#F3ECD8] text-right outline-none"
+                    />
+                    <span className="text-xs text-[#F3ECD8]/80">秒</span>
+                  </div>
+
+                  <button
+                    type="submit"
+                    className="px-3.5 py-1.5 bg-[#BB8632] text-[#1A070B] font-bold text-xs rounded hover:brightness-110 transition cursor-pointer"
+                  >
+                    集中時間を加算
+                  </button>
+                </form>
               </div>
 
               <div className="mb-4 bg-[#3B1218] p-3 rounded-xl border border-[#BB8632]/40">
