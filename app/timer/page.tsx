@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 
 type TimerMode = 'pomodoro25' | 'custom';
+type EntryChoice = 'pending' | 'library' | 'standard';
 
 interface ModeConfig {
   name: string;
@@ -27,6 +28,7 @@ const BGM_LIST = [
 const ACTIVITY_LIST = ['勉強', '仕事', '作業', '読書'];
 const WORK_MINUTE_OPTIONS = Array.from({ length: 180 }, (_, i) => i + 1); // 1〜180分
 const ITEM_HEIGHT = 32; // ピッカー1行の高さ(px)
+const FIRST_LIBRARY_BG = '/first-library.jpg';
 
 interface TodoItem {
   category: string;
@@ -36,6 +38,7 @@ interface TodoItem {
 
 export default function TimerPage() {
   const router = useRouter();
+  const [entryChoice, setEntryChoice] = useState<EntryChoice>('pending');
   const [currentMode, setCurrentMode] = useState<TimerMode>('pomodoro25');
   const [customWorkMinutes, setCustomWorkMinutes] = useState<number>(45);
 
@@ -106,6 +109,13 @@ export default function TimerPage() {
     return POMODORO_CONFIG.name;
   };
 
+  const getActiveBackgroundImage = () => {
+    if (entryChoice === 'library') {
+      return FIRST_LIBRARY_BG;
+    }
+    return isRunning ? '/window-forest.jpg' : '/485142.jpg';
+  };
+
   // 指定した分（1〜180）をピッカー中央へスクロールする
   const scrollToMinute = useCallback((minute: number, smooth = true) => {
     const el = pickerRef.current;
@@ -154,10 +164,10 @@ export default function TimerPage() {
   };
 
   useEffect(() => {
-    if (isMounted && !isRunning) {
+    if (isMounted && entryChoice !== 'pending' && !isRunning) {
       scrollToMinute(customWorkMinutes, false);
     }
-  }, [isMounted, isRunning, scrollToMinute]);
+  }, [isMounted, entryChoice, isRunning, scrollToMinute]);
 
   useEffect(() => {
     setIsMounted(true);
@@ -551,14 +561,60 @@ export default function TimerPage() {
 
       <div
         className="min-h-screen flex flex-col items-center justify-center p-3 sm:p-5 bg-cover bg-center bg-no-repeat relative text-[#F3ECD8]"
-        style={{ backgroundImage: isRunning ? "url('/window-forest.jpg')" : "url('/485142.jpg')" }}
+        style={{ backgroundImage: `url('${getActiveBackgroundImage()}')` }}
       >
-        <div className={`absolute inset-0 pointer-events-none transition-all duration-700 ease-in-out ${isRunning ? 'bg-black/10' : 'bg-black/40 backdrop-blur-[1px]'}`} />
+        <div
+          className={`absolute inset-0 pointer-events-none transition-all duration-700 ease-in-out ${
+            entryChoice === 'pending'
+              ? 'bg-black/55 backdrop-blur-[1px]'
+              : entryChoice === 'library'
+                ? isRunning
+                  ? 'bg-black/25'
+                  : 'bg-black/45 backdrop-blur-[1px]'
+                : isRunning
+                  ? 'bg-black/10'
+                  : 'bg-black/40 backdrop-blur-[1px]'
+          }`}
+        />
 
         <div className={`fixed inset-0 bg-black z-50 pointer-events-none transition-opacity duration-400 ease-in-out ${isFadingToBlack ? 'opacity-100' : 'opacity-0'}`} />
         <div className={`fixed inset-0 bg-black z-50 pointer-events-none transition-opacity duration-400 ${isTransitioning ? 'opacity-100' : 'opacity-0'}`} />
 
-        {isRunning ? (
+        {entryChoice === 'pending' ? (
+          <div className="relative z-10 w-full max-w-sm rounded-3xl p-7 shadow-2xl text-center backdrop-blur-md" style={{ backgroundColor: 'rgba(86, 27, 36, 0.92)', border: '1px solid #BB8632' }}>
+            <div className="w-full mb-4 flex justify-start">
+              <a
+                href="/"
+                onClick={handleNavigateHome}
+                className="text-[11px] text-[#BB8632] hover:underline flex items-center gap-1 bg-[#3B1218]/90 px-2.5 py-1 rounded-lg border border-[#BB8632]/50 cursor-pointer"
+              >
+                ← エントランスへ
+              </a>
+            </div>
+
+            <p className="text-[11px] tracking-widest text-[#BB8632] mb-2 font-bold">FIRST LIBRARY</p>
+            <h1 className="text-xl font-bold tracking-wide mb-6">第一図書館に入室しますか</h1>
+
+            <div className="flex justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => setEntryChoice('library')}
+                className="gothic-btn px-6 py-2 rounded-xl text-sm font-bold tracking-wider cursor-pointer"
+                style={{ background: 'linear-gradient(180deg, #A46D37 0%, #8A5A2D 100%)', color: '#F3ECD8', border: '1px solid #BB8632' }}
+              >
+                はい
+              </button>
+              <button
+                type="button"
+                onClick={() => setEntryChoice('standard')}
+                className="gothic-btn px-6 py-2 rounded-xl text-sm font-bold tracking-wider cursor-pointer"
+                style={{ background: 'linear-gradient(180deg, #3B1218 0%, #2A0C11 100%)', color: '#F3ECD8', border: '1px solid rgba(187, 134, 50, 0.5)' }}
+              >
+                いいえ
+              </button>
+            </div>
+          </div>
+        ) : isRunning ? (
           <div className="relative z-10 w-full max-w-lg flex flex-col items-center text-center px-4 py-6">
             <div className="absolute top-3 left-4 flex items-center gap-3">
               <button onClick={toggleTimer} type="button" className="px-3.5 py-1 rounded-lg text-xs font-bold tracking-wider text-[#F3ECD8] bg-black/50 hover:bg-black/70 border border-[#BB8632]/60 backdrop-blur-md cursor-pointer shadow-lg z-20 lowercase">
@@ -591,9 +647,18 @@ export default function TimerPage() {
         ) : (
           <div className="relative z-10 w-full max-w-md flex flex-col items-center">
             <div className="w-full mb-2 flex justify-between items-center gap-2">
-              <a href="/" onClick={handleNavigateHome} className="text-[11px] text-[#BB8632] hover:underline flex items-center gap-1 bg-[#561B24]/80 px-2.5 py-1 rounded-lg border border-[#BB8632]/50 cursor-pointer">
-                ← エントランスへ
-              </a>
+              <div className="flex items-center gap-1.5">
+                <a href="/" onClick={handleNavigateHome} className="text-[11px] text-[#BB8632] hover:underline flex items-center gap-1 bg-[#561B24]/80 px-2.5 py-1 rounded-lg border border-[#BB8632]/50 cursor-pointer">
+                  ← エントランスへ
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setEntryChoice('pending')}
+                  className="text-[11px] text-[#F3ECD8]/85 hover:text-[#BB8632] flex items-center gap-1 bg-[#561B24]/80 px-2.5 py-1 rounded-lg border border-[#BB8632]/40 cursor-pointer"
+                >
+                  入室選択へ
+                </button>
+              </div>
               <button onClick={() => setIsScheduleModalOpen(true)} type="button" className="text-[11px] text-[#F3ECD8] font-bold hover:brightness-110 flex items-center gap-1 bg-[#A46D37]/90 px-2.5 py-1 rounded-lg border border-[#BB8632] shadow-lg cursor-pointer">
                 📋 作業記録手帳 (過去ログ)
               </button>
