@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 
 type TimerMode = 'pomodoro25' | 'custom';
@@ -24,8 +24,9 @@ const BGM_LIST = [
   { id: 'departure', name: 'Departure / メインBGM', file: '/Departure_7651.mp3' },
 ];
 
-const ACTIVITY_LIST = ['勉強', '仕事', '作業', '読書', '創作'];
+const ACTIVITY_LIST = ['勉強', '仕事', '作業', '読書'];
 const WORK_MINUTE_OPTIONS = Array.from({ length: 180 }, (_, i) => i + 1); // 1〜180分
+const ITEM_HEIGHT = 36; // ピッカー1行の高さ(px)
 
 interface TodoItem {
   category: string;
@@ -79,6 +80,9 @@ export default function TimerPage() {
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const wakeLockRef = useRef<any>(null);
+  const pickerRef = useRef<HTMLDivElement | null>(null);
+  const scrollTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const isProgrammaticScrollRef = useRef<boolean>(false);
 
   const getTodayStr = () => {
     const d = new Date();
@@ -101,6 +105,59 @@ export default function TimerPage() {
     }
     return POMODORO_CONFIG.name;
   };
+
+  // 指定した分（1〜180）をピッカー中央へスクロールする
+  const scrollToMinute = useCallback((minute: number, smooth = true) => {
+    const el = pickerRef.current;
+    if (!el) return;
+    const index = Math.max(0, Math.min(WORK_MINUTE_OPTIONS.length - 1, minute - 1));
+    isProgrammaticScrollRef.current = true;
+    el.scrollTo({
+      top: index * ITEM_HEIGHT,
+      behavior: smooth ? 'smooth' : 'auto',
+    });
+    setTimeout(() => {
+      isProgrammaticScrollRef.current = false;
+    }, smooth ? 300 : 50);
+  }, []);
+
+  // スクロール位置から中央にある分を計算して選択状態にする
+  const handlePickerScroll = () => {
+    const el = pickerRef.current;
+    if (!el || isProgrammaticScrollRef.current) return;
+
+    const rawIndex = Math.round(el.scrollTop / ITEM_HEIGHT);
+    const clampedIndex = Math.max(0, Math.min(WORK_MINUTE_OPTIONS.length - 1, rawIndex));
+    const pickedMinute = WORK_MINUTE_OPTIONS[clampedIndex];
+
+    if (pickedMinute !== customWorkMinutes) {
+      setCustomWorkMinutes(pickedMinute);
+    }
+    if (currentMode !== 'custom') {
+      setCurrentMode('custom');
+    }
+
+    if (scrollTimeoutRef.current) {
+      clearTimeout(scrollTimeoutRef.current);
+    }
+    scrollTimeoutRef.current = setTimeout(() => {
+      if (!pickerRef.current) return;
+      const targetTop = clampedIndex * ITEM_HEIGHT;
+      if (Math.abs(pickerRef.current.scrollTop - targetTop) > 1) {
+        isProgrammaticScrollRef.current = true;
+        pickerRef.current.scrollTo({ top: targetTop, behavior: 'smooth' });
+        setTimeout(() => {
+          isProgrammaticScrollRef.current = false;
+        }, 250);
+      }
+    }, 120);
+  };
+
+  useEffect(() => {
+    if (isMounted && !isRunning) {
+      scrollToMinute(customWorkMinutes, false);
+    }
+  }, [isMounted, isRunning, scrollToMinute]);
 
   useEffect(() => {
     setIsMounted(true);
@@ -475,13 +532,18 @@ export default function TimerPage() {
         .gothic-btn:active { transform: translateY(1px); }
         audio { height: 32px; border-radius: 8px; filter: invert(0.9) hue-rotate(180deg); width: 100%; }
 
-        /* スマホのアラーム設定風スクロールピッカー */
-        .alarm-wheel-scroll {
+        /* アラーム風ドラムスクロール */
+        .alarm-drum-scroll {
           scroll-snap-type: y mandatory;
-          scrollbar-width: thin;
+          scrollbar-width: none;
+          -ms-overflow-style: none;
         }
-        .alarm-wheel-item {
+        .alarm-drum-scroll::-webkit-scrollbar {
+          display: none;
+        }
+        .alarm-drum-item {
           scroll-snap-align: center;
+          height: ${ITEM_HEIGHT}px;
         }
       `}</style>
 
@@ -591,7 +653,7 @@ export default function TimerPage() {
                   </button>
                 </div>
 
-                {/* 📱 自由時間設定自体を選択できるスクロール欄（集中時間のみ） */}
+                {/* 📱 アラーム風ドラムピッカー：中央が選択され、前後1つずつ薄く表示 */}
                 <div
                   onClick={() => setCurrentMode('custom')}
                   className={`mt-3 rounded-2xl p-3.5 text-left transition cursor-pointer ${
@@ -601,17 +663,40 @@ export default function TimerPage() {
                   }`}
                 >
                   <div className="flex justify-between items-center mb-2">
-                    <span className="text-xs font-bold text-[#BB8632]">⏱️ 自由時間設定（スクロール＆タップ）</span>
-                    <span className="text-[11px] text-[#F3ECD8]/90 font-bold">
-                      集中 {customWorkMinutes}分
+                    <span className="text-xs font-bold text-[#BB8632]">⏱️ 自由時間設定</span>
+                    <span className="text-xs text-[#F3ECD8] font-bold">
+                      {customWorkMinutes} 分
                     </span>
                   </div>
 
-                  <div>
-                    <p className="text-[11px] text-[#F3ECD8]/75 text-center mb-1">集中時間（分）</p>
-                    <div className="alarm-wheel-scroll h-32 overflow-y-auto rounded-xl bg-[#1A0609] border border-[#BB8632]/40 py-1">
+                  <div className="relative h-[180px] rounded-xl bg-[#160508] border border-[#BB8632]/40 overflow-hidden select-none">
+                    {/* 中央の選択インジケーターバー */}
+                    <div
+                      className="pointer-events-none absolute left-2 right-2 z-10 rounded-lg bg-[#BB8632]/25 border border-[#BB8632]/70"
+                      style={{
+                        top: `${ITEM_HEIGHT * 2}px`,
+                        height: `${ITEM_HEIGHT}px`,
+                      }}
+                    />
+
+                    <div
+                      ref={pickerRef}
+                      onScroll={handlePickerScroll}
+                      className="alarm-drum-scroll h-full overflow-y-auto relative z-20"
+                      style={{
+                        paddingTop: `${ITEM_HEIGHT * 2}px`,
+                        paddingBottom: `${ITEM_HEIGHT * 2}px`,
+                      }}
+                    >
                       {WORK_MINUTE_OPTIONS.map((m) => {
-                        const active = customWorkMinutes === m;
+                        const diff = Math.abs(m - customWorkMinutes);
+                        let itemStyleClass = 'text-[#F3ECD8]/25 text-xs font-normal';
+                        if (diff === 0) {
+                          itemStyleClass = 'text-[#F3ECD8] text-base font-extrabold';
+                        } else if (diff === 1) {
+                          itemStyleClass = 'text-[#F3ECD8]/55 text-sm font-semibold';
+                        }
+
                         return (
                           <button
                             key={m}
@@ -620,12 +705,9 @@ export default function TimerPage() {
                               e.stopPropagation();
                               setCustomWorkMinutes(m);
                               setCurrentMode('custom');
+                              scrollToMinute(m, true);
                             }}
-                            className={`alarm-wheel-item w-full py-1.5 text-center text-xs transition cursor-pointer ${
-                              active
-                                ? 'bg-[#BB8632] text-[#240A0E] font-extrabold'
-                                : 'text-[#F3ECD8]/80 hover:bg-[#3B1218]'
-                            }`}
+                            className={`alarm-drum-item w-full flex items-center justify-center transition-all duration-150 cursor-pointer ${itemStyleClass}`}
                           >
                             {m} 分
                           </button>
