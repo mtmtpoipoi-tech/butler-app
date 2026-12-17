@@ -599,13 +599,13 @@ export default function TimerPage() {
               </button>
             </div>
 
-            <div className="w-full rounded-2xl px-5 py-3 mb-4 shadow-2xl backdrop-blur-md text-center" style={{ backgroundColor: 'rgba(86, 27, 36, 0.9)', border: '1px solid #BB8632' }}>
+            {/* 本日の日付と本日の集中実績を合体した枠 */}
+            <div className="w-full rounded-2xl px-5 py-3.5 mb-6 shadow-2xl backdrop-blur-md flex flex-col gap-2 text-center" style={{ backgroundColor: 'rgba(86, 27, 36, 0.9)', border: '1px solid #BB8632' }}>
               <p className="text-base font-bold tracking-widest">{dateTimeStr || '----年--月--日 (-) --:--:--'}</p>
-            </div>
-
-            <div className="w-full rounded-2xl px-5 py-3 mb-6 shadow-2xl backdrop-blur-md flex flex-col gap-1.5" style={{ backgroundColor: 'rgba(86, 27, 36, 0.9)', border: '1px solid #BB8632' }}>
-              <span className="text-xs font-semibold tracking-wider opacity-80">本日の集中実績 (秒単位で保存中)</span>
-              <span className="text-sm font-bold tracking-wide text-[#BB8632]">{isMounted ? renderTodaySummary() : '0分 (0秒)'}</span>
+              <div className="border-t pt-2 flex flex-col gap-1" style={{ borderColor: 'rgba(187, 134, 50, 0.35)' }}>
+                <span className="text-xs font-semibold tracking-wider opacity-80">本日の集中実績 (秒単位で保存中)</span>
+                <span className="text-sm font-bold tracking-wide text-[#BB8632]">{isMounted ? renderTodaySummary() : '0分 (0秒)'}</span>
+              </div>
             </div>
 
             <div className="w-full rounded-3xl p-8 shadow-2xl text-center backdrop-blur-md" style={{ backgroundColor: 'rgba(86, 27, 36, 0.92)', border: '1px solid #BB8632' }}>
@@ -653,7 +653,7 @@ export default function TimerPage() {
                   </button>
                 </div>
 
-                {/* 📱 アラーム風ドラムピッカー：中央が選択され、前後1つずつ薄く表示 */}
+                {/* 📱 アラーム風ドラムピッカー（数字3個分の縦幅・中央が選択され前後1つずつ薄く表示） */}
                 <div
                   onClick={() => setCurrentMode('custom')}
                   className={`mt-3 rounded-2xl p-3.5 text-left transition cursor-pointer ${
@@ -663,18 +663,21 @@ export default function TimerPage() {
                   }`}
                 >
                   <div className="flex justify-between items-center mb-2">
-                    <span className="text-xs font-bold text-[#BB8632]">⏱️ 自由時間設定</span>
+                    <span className="text-xs font-bold text-[#BB8632]">自由時間設定</span>
                     <span className="text-xs text-[#F3ECD8] font-bold">
                       {customWorkMinutes} 分
                     </span>
                   </div>
 
-                  <div className="relative h-[180px] rounded-xl bg-[#160508] border border-[#BB8632]/40 overflow-hidden select-none">
+                  <div
+                    className="relative rounded-xl bg-[#160508] border border-[#BB8632]/40 overflow-hidden select-none"
+                    style={{ height: `${ITEM_HEIGHT * 3}px` }}
+                  >
                     {/* 中央の選択インジケーターバー */}
                     <div
                       className="pointer-events-none absolute left-2 right-2 z-10 rounded-lg bg-[#BB8632]/25 border border-[#BB8632]/70"
                       style={{
-                        top: `${ITEM_HEIGHT * 2}px`,
+                        top: `${ITEM_HEIGHT}px`,
                         height: `${ITEM_HEIGHT}px`,
                       }}
                     />
@@ -684,13 +687,13 @@ export default function TimerPage() {
                       onScroll={handlePickerScroll}
                       className="alarm-drum-scroll h-full overflow-y-auto relative z-20"
                       style={{
-                        paddingTop: `${ITEM_HEIGHT * 2}px`,
-                        paddingBottom: `${ITEM_HEIGHT * 2}px`,
+                        paddingTop: `${ITEM_HEIGHT}px`,
+                        paddingBottom: `${ITEM_HEIGHT}px`,
                       }}
                     >
                       {WORK_MINUTE_OPTIONS.map((m) => {
                         const diff = Math.abs(m - customWorkMinutes);
-                        let itemStyleClass = 'text-[#F3ECD8]/25 text-xs font-normal';
+                        let itemStyleClass = 'text-[#F3ECD8]/20 text-xs font-normal';
                         if (diff === 0) {
                           itemStyleClass = 'text-[#F3ECD8] text-base font-extrabold';
                         } else if (diff === 1) {
