@@ -26,7 +26,7 @@ const BGM_LIST = [
 
 const ACTIVITY_LIST = ['勉強', '仕事', '作業', '読書'];
 const WORK_MINUTE_OPTIONS = Array.from({ length: 180 }, (_, i) => i + 1); // 1〜180分
-const ITEM_HEIGHT = 36; // ピッカー1行の高さ(px)
+const ITEM_HEIGHT = 32; // ピッカー1行の高さ(px)
 
 interface TodoItem {
   category: string;
@@ -530,7 +530,7 @@ export default function TimerPage() {
         }
         .gothic-btn:hover { filter: brightness(1.15); transform: translateY(-1px); }
         .gothic-btn:active { transform: translateY(1px); }
-        audio { height: 32px; border-radius: 8px; filter: invert(0.9) hue-rotate(180deg); width: 100%; }
+        audio { height: 28px; border-radius: 8px; filter: invert(0.9) hue-rotate(180deg); width: 100%; }
 
         /* アラーム風ドラムスクロール */
         .alarm-drum-scroll {
@@ -550,7 +550,7 @@ export default function TimerPage() {
       <audio ref={audioRef} src={selectedBgm} loop preload="auto" style={{ display: 'none' }} />
 
       <div
-        className="min-h-screen flex flex-col items-center justify-center p-6 bg-cover bg-center bg-no-repeat relative text-[#F3ECD8]"
+        className="min-h-screen flex flex-col items-center justify-center p-3 sm:p-5 bg-cover bg-center bg-no-repeat relative text-[#F3ECD8]"
         style={{ backgroundImage: isRunning ? "url('/window-forest.jpg')" : "url('/485142.jpg')" }}
       >
         <div className={`absolute inset-0 pointer-events-none transition-all duration-700 ease-in-out ${isRunning ? 'bg-black/10' : 'bg-black/40 backdrop-blur-[1px]'}`} />
@@ -559,28 +559,28 @@ export default function TimerPage() {
         <div className={`fixed inset-0 bg-black z-50 pointer-events-none transition-opacity duration-400 ${isTransitioning ? 'opacity-100' : 'opacity-0'}`} />
 
         {isRunning ? (
-          <div className="relative z-10 w-full max-w-lg flex flex-col items-center text-center px-4 py-8">
-            <div className="absolute top-4 left-6 flex items-center gap-3">
-              <button onClick={toggleTimer} type="button" className="px-4 py-1.5 rounded-lg text-xs font-bold tracking-wider text-[#F3ECD8] bg-black/50 hover:bg-black/70 border border-[#BB8632]/60 backdrop-blur-md cursor-pointer shadow-lg z-20 lowercase">
+          <div className="relative z-10 w-full max-w-lg flex flex-col items-center text-center px-4 py-6">
+            <div className="absolute top-3 left-4 flex items-center gap-3">
+              <button onClick={toggleTimer} type="button" className="px-3.5 py-1 rounded-lg text-xs font-bold tracking-wider text-[#F3ECD8] bg-black/50 hover:bg-black/70 border border-[#BB8632]/60 backdrop-blur-md cursor-pointer shadow-lg z-20 lowercase">
                 ⏸ paused
               </button>
             </div>
 
-            <div className="my-8">
-              <p className="text-xl sm:text-2xl font-bold tracking-widest text-[#F3ECD8] mb-2">{dateTimeStr || '----年--月--日 (-) --:--:--'}</p>
-              <div className="text-7xl sm:text-9xl font-extrabold tracking-widest text-[#F3ECD8] my-4 font-serif">{formatTime(timeLeft)}</div>
-              <p className="text-sm sm:text-base tracking-widest text-[#F3ECD8] font-bold">
+            <div className="my-6">
+              <p className="text-lg sm:text-2xl font-bold tracking-widest text-[#F3ECD8] mb-2">{dateTimeStr || '----年--月--日 (-) --:--:--'}</p>
+              <div className="text-6xl sm:text-8xl font-extrabold tracking-widest text-[#F3ECD8] my-3 font-serif">{formatTime(timeLeft)}</div>
+              <p className="text-sm tracking-widest text-[#F3ECD8] font-bold">
                 {isBreak ? '現在休憩中' : `現在取り組中：${selectedActivity}`}
               </p>
             </div>
 
-            <div className="mt-8 w-full max-w-sm rounded-2xl p-3.5 backdrop-blur-md flex flex-col gap-3 bg-black/70 border border-[#BB8632]/50 shadow-2xl z-20">
+            <div className="mt-6 w-full max-w-sm rounded-2xl p-3 backdrop-blur-md flex flex-col gap-2 bg-black/70 border border-[#BB8632]/50 shadow-2xl z-20">
               <div className="flex flex-col gap-1">
-                <span className="text-xs text-[#F3ECD8] tracking-wider mb-1">🎵 BGM</span>
+                <span className="text-xs text-[#F3ECD8] tracking-wider">🎵 BGM</span>
                 <select
                   value={selectedBgm}
                   onChange={(e) => setSelectedBgm(e.target.value)}
-                  className="text-xs rounded-lg px-2 py-1.5 outline-none cursor-pointer bg-black/85 text-[#F3ECD8] border border-[#BB8632]/50 mb-1"
+                  className="text-xs rounded-lg px-2 py-1 outline-none cursor-pointer bg-black/85 text-[#F3ECD8] border border-[#BB8632]/50"
                 >
                   {BGM_LIST.map((b) => <option key={b.id} value={b.file}>{b.name}</option>)}
                 </select>
@@ -590,37 +590,37 @@ export default function TimerPage() {
           </div>
         ) : (
           <div className="relative z-10 w-full max-w-md flex flex-col items-center">
-            <div className="w-full mb-3 flex justify-between items-center">
-              <a href="/" onClick={handleNavigateHome} className="text-xs text-[#BB8632] hover:underline flex items-center gap-1 bg-[#561B24]/80 px-3 py-1.5 rounded-lg border border-[#BB8632]/50 cursor-pointer">
+            <div className="w-full mb-2 flex justify-between items-center gap-2">
+              <a href="/" onClick={handleNavigateHome} className="text-[11px] text-[#BB8632] hover:underline flex items-center gap-1 bg-[#561B24]/80 px-2.5 py-1 rounded-lg border border-[#BB8632]/50 cursor-pointer">
                 ← エントランスへ
               </a>
-              <button onClick={() => setIsScheduleModalOpen(true)} type="button" className="text-xs text-[#F3ECD8] font-bold hover:brightness-110 flex items-center gap-1 bg-[#A46D37]/90 px-3 py-1.5 rounded-lg border border-[#BB8632] shadow-lg cursor-pointer">
+              <button onClick={() => setIsScheduleModalOpen(true)} type="button" className="text-[11px] text-[#F3ECD8] font-bold hover:brightness-110 flex items-center gap-1 bg-[#A46D37]/90 px-2.5 py-1 rounded-lg border border-[#BB8632] shadow-lg cursor-pointer">
                 📋 作業記録手帳 (過去ログ)
               </button>
             </div>
 
             {/* 本日の日付と本日の集中実績を合体した枠 */}
-            <div className="w-full rounded-2xl px-5 py-3.5 mb-6 shadow-2xl backdrop-blur-md flex flex-col gap-2 text-center" style={{ backgroundColor: 'rgba(86, 27, 36, 0.9)', border: '1px solid #BB8632' }}>
-              <p className="text-base font-bold tracking-widest">{dateTimeStr || '----年--月--日 (-) --:--:--'}</p>
-              <div className="border-t pt-2 flex flex-col gap-1" style={{ borderColor: 'rgba(187, 134, 50, 0.35)' }}>
-                <span className="text-xs font-semibold tracking-wider opacity-80">本日の集中実績 (秒単位で保存中)</span>
-                <span className="text-sm font-bold tracking-wide text-[#BB8632]">{isMounted ? renderTodaySummary() : '0分 (0秒)'}</span>
+            <div className="w-full rounded-2xl px-4 py-2.5 mb-3 shadow-2xl backdrop-blur-md flex flex-col gap-1.5 text-center" style={{ backgroundColor: 'rgba(86, 27, 36, 0.9)', border: '1px solid #BB8632' }}>
+              <p className="text-sm font-bold tracking-widest">{dateTimeStr || '----年--月--日 (-) --:--:--'}</p>
+              <div className="border-t pt-1.5 flex flex-col gap-0.5" style={{ borderColor: 'rgba(187, 134, 50, 0.35)' }}>
+                <span className="text-[11px] font-semibold tracking-wider opacity-80">本日の集中実績 (秒単位で保存中)</span>
+                <span className="text-xs font-bold tracking-wide text-[#BB8632]">{isMounted ? renderTodaySummary() : '0分 (0秒)'}</span>
               </div>
             </div>
 
-            <div className="w-full rounded-3xl p-8 shadow-2xl text-center backdrop-blur-md" style={{ backgroundColor: 'rgba(86, 27, 36, 0.92)', border: '1px solid #BB8632' }}>
-              <h1 className="text-2xl font-bold mb-1 tracking-wide">{isBreak ? '休憩時間' : getActiveModeTitle()}</h1>
-              <p className="text-xs mb-4 tracking-wider opacity-70">{isBreak ? '次のセッションに向けてリラックスしてください' : '主様の集中をサポートいたします'}</p>
+            <div className="w-full rounded-3xl p-4 sm:p-5 shadow-2xl text-center backdrop-blur-md" style={{ backgroundColor: 'rgba(86, 27, 36, 0.92)', border: '1px solid #BB8632' }}>
+              <h1 className="text-lg sm:text-xl font-bold mb-0.5 tracking-wide">{isBreak ? '休憩時間' : getActiveModeTitle()}</h1>
+              <p className="text-[11px] mb-2.5 tracking-wider opacity-70">{isBreak ? '次のセッションに向けてリラックスしてください' : '主様の集中をサポートいたします'}</p>
 
               {!isBreak && (
-                <div className="mb-6 flex justify-center items-center gap-1.5 flex-wrap">
-                  <span className="text-xs text-[#BB8632] mr-1">内容:</span>
+                <div className="mb-3 flex justify-center items-center gap-1.5 flex-wrap">
+                  <span className="text-[11px] text-[#BB8632] mr-0.5">内容:</span>
                   {ACTIVITY_LIST.map((act) => (
                     <button
                       key={act}
                       onClick={() => setSelectedActivity(act)}
                       type="button"
-                      className="px-3 py-1 rounded-lg text-xs font-medium transition cursor-pointer"
+                      className="px-2.5 py-0.5 rounded-lg text-[11px] font-medium transition cursor-pointer"
                       style={{ backgroundColor: selectedActivity === act ? '#BB8632' : '#3B1218', color: selectedActivity === act ? '#240A0E' : '#F3ECD8', border: '1px solid #BB8632' }}
                     >
                       {act}
@@ -629,40 +629,38 @@ export default function TimerPage() {
                 </div>
               )}
 
-              <div className="text-5xl font-extrabold tracking-widest mb-8">{formatTime(timeLeft)}</div>
+              <div className="text-4xl font-extrabold tracking-widest mb-3">{formatTime(timeLeft)}</div>
 
-              <div className="flex justify-center space-x-4 mb-8">
-                <button onClick={toggleTimer} type="button" className="gothic-btn px-8 py-3 rounded-xl text-lg font-bold tracking-wider cursor-pointer lowercase" style={{ background: 'linear-gradient(180deg, #A46D37 0%, #8A5A2D 100%)', color: '#F3ECD8', border: '1px solid #BB8632' }}>
+              <div className="flex justify-center gap-2.5 mb-4">
+                <button onClick={toggleTimer} type="button" className="gothic-btn px-5 py-1.5 rounded-lg text-sm font-bold tracking-wider cursor-pointer lowercase" style={{ background: 'linear-gradient(180deg, #A46D37 0%, #8A5A2D 100%)', color: '#F3ECD8', border: '1px solid #BB8632' }}>
                   start
                 </button>
-                <button onClick={handleReset} type="button" className="gothic-btn px-6 py-3 rounded-xl text-lg font-bold tracking-wider cursor-pointer lowercase" style={{ background: 'linear-gradient(180deg, #3B1218 0%, #2A0C11 100%)', color: '#F3ECD8', border: '1px solid rgba(187, 134, 50, 0.5)' }}>
+                <button onClick={handleReset} type="button" className="gothic-btn px-4 py-1.5 rounded-lg text-sm font-bold tracking-wider cursor-pointer lowercase" style={{ background: 'linear-gradient(180deg, #3B1218 0%, #2A0C11 100%)', color: '#F3ECD8', border: '1px solid rgba(187, 134, 50, 0.5)' }}>
                   reset
                 </button>
               </div>
 
-              <div className="border-t pt-6 mb-6" style={{ borderColor: 'rgba(187, 134, 50, 0.3)' }}>
-                <p className="text-xs mb-3 text-left tracking-wider opacity-70">モード選択</p>
-                <div className="grid grid-cols-1 gap-2.5">
-                  <button
-                    onClick={() => setCurrentMode('pomodoro25')}
-                    type="button"
-                    className="gothic-btn w-full py-3 px-4 rounded-xl text-base font-medium text-left transition cursor-pointer"
-                    style={{ background: currentMode === 'pomodoro25' && !isBreak ? 'linear-gradient(180deg, #A46D37 0%, #8A5A2D 100%)' : 'linear-gradient(180deg, #3B1218 0%, #2A0C11 100%)', color: '#F3ECD8', border: currentMode === 'pomodoro25' && !isBreak ? '1px solid #BB8632' : '1px solid rgba(187, 134, 50, 0.3)' }}
-                  >
-                    {POMODORO_CONFIG.name}
-                  </button>
-                </div>
+              <div className="border-t pt-3 mb-3" style={{ borderColor: 'rgba(187, 134, 50, 0.3)' }}>
+                <p className="text-[11px] mb-1.5 text-left tracking-wider opacity-70">モード選択</p>
+                <button
+                  onClick={() => setCurrentMode('pomodoro25')}
+                  type="button"
+                  className="gothic-btn w-full py-2 px-3.5 rounded-xl text-xs sm:text-sm font-medium text-left transition cursor-pointer"
+                  style={{ background: currentMode === 'pomodoro25' && !isBreak ? 'linear-gradient(180deg, #A46D37 0%, #8A5A2D 100%)' : 'linear-gradient(180deg, #3B1218 0%, #2A0C11 100%)', color: '#F3ECD8', border: currentMode === 'pomodoro25' && !isBreak ? '1px solid #BB8632' : '1px solid rgba(187, 134, 50, 0.3)' }}
+                >
+                  {POMODORO_CONFIG.name}
+                </button>
 
                 {/* 📱 アラーム風ドラムピッカー（数字3個分の縦幅・中央が選択され前後1つずつ薄く表示） */}
                 <div
                   onClick={() => setCurrentMode('custom')}
-                  className={`mt-3 rounded-2xl p-3.5 text-left transition cursor-pointer ${
+                  className={`mt-2.5 rounded-2xl p-2.5 text-left transition cursor-pointer ${
                     currentMode === 'custom' && !isBreak
                       ? 'bg-[#2A0C11]/95 border-2 border-[#BB8632] shadow-lg'
                       : 'bg-[#2A0C11]/75 border border-[#BB8632]/40 hover:border-[#BB8632]/80'
                   }`}
                 >
-                  <div className="flex justify-between items-center mb-2">
+                  <div className="flex justify-between items-center mb-1.5 px-0.5">
                     <span className="text-xs font-bold text-[#BB8632]">自由時間設定</span>
                     <span className="text-xs text-[#F3ECD8] font-bold">
                       {customWorkMinutes} 分
@@ -693,11 +691,11 @@ export default function TimerPage() {
                     >
                       {WORK_MINUTE_OPTIONS.map((m) => {
                         const diff = Math.abs(m - customWorkMinutes);
-                        let itemStyleClass = 'text-[#F3ECD8]/20 text-xs font-normal';
+                        let itemStyleClass = 'text-[#F3ECD8]/20 text-[11px] font-normal';
                         if (diff === 0) {
-                          itemStyleClass = 'text-[#F3ECD8] text-base font-extrabold';
+                          itemStyleClass = 'text-[#F3ECD8] text-sm font-extrabold';
                         } else if (diff === 1) {
-                          itemStyleClass = 'text-[#F3ECD8]/55 text-sm font-semibold';
+                          itemStyleClass = 'text-[#F3ECD8]/55 text-xs font-semibold';
                         }
 
                         return (
@@ -721,12 +719,12 @@ export default function TimerPage() {
                 </div>
               </div>
 
-              <div className="w-full rounded-2xl p-3 shadow-inner backdrop-blur-md flex flex-col gap-2 border-t pt-4" style={{ borderColor: 'rgba(187, 134, 50, 0.3)' }}>
-                <span className="text-xs text-[#F3ECD8]/85 tracking-wider text-left">🎵 BGM</span>
+              <div className="w-full rounded-xl p-2.5 shadow-inner backdrop-blur-md flex flex-col gap-1.5 border-t pt-2.5" style={{ borderColor: 'rgba(187, 134, 50, 0.3)' }}>
+                <span className="text-[11px] text-[#F3ECD8]/85 tracking-wider text-left">🎵 BGM</span>
                 <select
                   value={selectedBgm}
                   onChange={(e) => setSelectedBgm(e.target.value)}
-                  className="text-xs rounded-lg px-2 py-1.5 outline-none cursor-pointer bg-[#3B1218] text-[#F3ECD8] border border-[#BB8632] mb-1"
+                  className="text-xs rounded-lg px-2 py-1 outline-none cursor-pointer bg-[#3B1218] text-[#F3ECD8] border border-[#BB8632]"
                 >
                   {BGM_LIST.map((b) => <option key={b.id} value={b.file}>{b.name}</option>)}
                 </select>
