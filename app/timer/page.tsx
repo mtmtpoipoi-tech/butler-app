@@ -50,8 +50,10 @@ export default function TimerPage() {
   // タイマー中のHUD構造用ステート
   const [isHudVisible, setIsHudVisible] = useState<boolean>(true);
   const [isBgmDrawerOpen, setIsBgmDrawerOpen] = useState<boolean>(false);
+  const [isVolumeSliderOpen, setIsVolumeSliderOpen] = useState<boolean>(false);
   const [isActivityMenuOpen, setIsActivityMenuOpen] = useState<boolean>(false);
   const [isMuted, setIsMuted] = useState<boolean>(false);
+  const [volume, setVolume] = useState<number>(0.8);
   const [hudOffset, setHudOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [slideProgress, setSlideProgress] = useState<number>(0);
 
@@ -268,17 +270,26 @@ export default function TimerPage() {
     };
   }, [isRunning]);
 
+  // 曲変更時に即時ロードして再生待ち（ぐるぐる）を軽減
   useEffect(() => {
-    if (!audioRef.current) return;
-    audioRef.current.muted = isMuted;
+    const audio = audioRef.current;
+    if (!audio) return;
+    audio.volume = volume;
+    audio.muted = isMuted || volume === 0;
+  }, [volume, isMuted]);
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    audio.load();
     if (isRunning) {
-      audioRef.current.play().catch((err) => {
-        console.log("Autoplay was prevented:", err);
+      audio.play().catch((err) => {
+        console.log('Audio play error:', err);
       });
     } else {
-      audioRef.current.pause();
+      audio.pause();
     }
-  }, [isRunning, selectedBgm, isMuted]);
+  }, [isRunning, selectedBgm]);
 
   useEffect(() => {
     let timer: NodeJS.Timeout;
@@ -340,11 +351,8 @@ export default function TimerPage() {
   const ringRadius = 112;
   const ringCircumference = 2 * Math.PI * ringRadius;
   const ringDashOffset = ringCircumference * (1 - progressRatio);
-  const ringStrokeColor = entryChoice === 'library' ? '#60A5FA' : '#EAB308';
-  const ringGlowFilter =
-    entryChoice === 'library'
-      ? 'drop-shadow(0 0 10px rgba(96, 165, 250, 0.85))'
-      : 'drop-shadow(0 0 10px rgba(234, 179, 8, 0.85))';
+  const ringStrokeColor = '#EAB308';
+  const ringGlowFilter = 'drop-shadow(0 0 10px rgba(234, 179, 8, 0.85))';
 
   const toggleTimer = () => {
     setIsFadingToBlack(true);
@@ -352,6 +360,7 @@ export default function TimerPage() {
       setIsRunning((prev) => !prev);
       setSlideProgress(0);
       setIsActivityMenuOpen(false);
+      setIsVolumeSliderOpen(false);
       setIsFadingToBlack(false);
     }, 300);
   };
@@ -364,6 +373,7 @@ export default function TimerPage() {
       setSlideProgress(0);
       setHudOffset({ x: 0, y: 0 });
       setIsBgmDrawerOpen(false);
+      setIsVolumeSliderOpen(false);
       setIsActivityMenuOpen(false);
       setTimeLeft(getActiveWorkSeconds(currentMode, customWorkMinutes));
       setIsFadingToBlack(false);
@@ -408,16 +418,14 @@ export default function TimerPage() {
     try { e.currentTarget.releasePointerCapture(e.pointerId); } catch {}
   };
 
-  // 下部「スライドしてセッション終了」
+  // 下部「スライドしてセッション終了」（約2/3幅）
   const updateSlideFromClientX = (clientX: number) => {
     const track = slideTrackRef.current;
     if (!track) return;
     const rect = track.getBoundingClientRect();
-    const knobSize = 44;
-    const maxTravel = Math.max(1, rect.width - knobSize - 8);
-    const progress = Math.min(1, Math.max(0, (clientX - rect.left - 4 - knobSize / 2) / maxTravel));
+    const progress = Math.min(1, Math.max(0, (clientX - rect.left) / Math.max(1, rect.width)));
     setSlideProgress(progress);
-    if (progress >= 0.88) {
+    if (progress >= 0.85) {
       isSlidingRef.current = false;
       handleReset();
     }
@@ -438,7 +446,7 @@ export default function TimerPage() {
     if (!isSlidingRef.current) return;
     isSlidingRef.current = false;
     try { e.currentTarget.releasePointerCapture(e.pointerId); } catch {}
-    if (slideProgress < 0.88) {
+    if (slideProgress < 0.85) {
       setSlideProgress(0);
     }
   };
@@ -639,6 +647,8 @@ export default function TimerPage() {
     localStorage.setItem('butler_all_schedule_todos', JSON.stringify(nextAll));
   };
 
+  const isAudioOff = isMuted || volume === 0;
+
   return (
     <>
       <style jsx global>{`
@@ -669,7 +679,7 @@ export default function TimerPage() {
         }
       `}</style>
 
-      <audio ref={audioRef} src={selectedBgm} loop preload="auto" style={{ display: 'none' }} />
+      <audio ref={audioRef} src={selectedBgm} loop preload="metadata" style={{ display: 'none' }} />
 
       <div
         className="min-h-screen flex flex-col items-center justify-center p-3 sm:p-5 bg-cover bg-center bg-no-repeat relative text-[#F3ECD8]"
@@ -740,29 +750,19 @@ export default function TimerPage() {
                 ☰
               </button>
 
-              <div className="flex flex-col items-end gap-1.5">
+              <div className="flex flex-col items-end gap-1.5 relative">
                 <div className="flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-black/45 border border-white/20 backdrop-blur-md text-[#F3ECD8] shadow-lg">
                   <button
                     type="button"
-                    onClick={() => setIsMuted((m) => !m)}
+                    onClick={() => setIsVolumeSliderOpen((o) => !o)}
                     className="text-xs font-bold hover:text-[#BB8632] cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
-                    title={isMuted ? 'ミュート解除' : 'ミュート'}
                   >
-                    <span>{isMuted ? '🔇' : '🔊'}</span>
                     <span>音量</span>
-                    <span className={isMuted ? 'text-white/60' : 'text-[#BB8632]'}>
-                      音：{isMuted ? 'OFF' : 'ON'}
+                    <span className={isAudioOff ? 'text-white/60' : 'text-[#BB8632]'}>
+                      音：{isAudioOff ? 'OFF' : 'ON'}
                     </span>
                   </button>
                   <span className="text-white/25">|</span>
-                  <button
-                    type="button"
-                    onClick={() => setIsBgmDrawerOpen((o) => !o)}
-                    className="text-xs font-bold hover:text-[#BB8632] cursor-pointer px-0.5"
-                    title="BGM設定"
-                  >
-                    🎵
-                  </button>
                   <button
                     type="button"
                     onClick={handleReset}
@@ -772,6 +772,41 @@ export default function TimerPage() {
                     ✕
                   </button>
                 </div>
+
+                {isVolumeSliderOpen && (
+                  <div className="w-52 rounded-2xl p-3 bg-black/80 border border-[#BB8632]/60 backdrop-blur-md shadow-2xl flex flex-col gap-2">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="text-[#BB8632] font-bold">音量調節 ({Math.round(volume * 100)}%)</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (isMuted) {
+                            setIsMuted(false);
+                            if (volume === 0) setVolume(0.6);
+                          } else {
+                            setIsMuted(true);
+                          }
+                        }}
+                        className="text-[#F3ECD8]/85 hover:text-[#BB8632] underline cursor-pointer"
+                      >
+                        {isAudioOff ? 'ONにする' : 'OFFにする'}
+                      </button>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={1}
+                      step={0.01}
+                      value={isMuted ? 0 : volume}
+                      onChange={(e) => {
+                        const v = Number(e.target.value);
+                        setVolume(v);
+                        setIsMuted(v === 0);
+                      }}
+                      className="w-full accent-[#EAB308] cursor-pointer"
+                    />
+                  </div>
+                )}
 
                 <div className="flex items-center gap-1.5 pr-1">
                   <span className="text-[11px] tracking-wider text-[#F3ECD8]/80 drop-shadow">
@@ -876,7 +911,7 @@ export default function TimerPage() {
               )}
             </div>
 
-            {/* 下部：スライド終了バー＆左右ミニステータス/BGM */}
+            {/* 下部：スライド終了バー（約2/3幅）＆左右ミニステータス/BGM */}
             <div className="flex flex-col items-center gap-3 w-full max-w-xl mx-auto">
               <div
                 ref={slideTrackRef}
@@ -884,17 +919,13 @@ export default function TimerPage() {
                 onPointerMove={handleSlidePointerMove}
                 onPointerUp={handleSlidePointerUp}
                 onPointerCancel={handleSlidePointerUp}
-                className="relative w-full max-w-xs h-12 rounded-full bg-black/45 border border-white/25 backdrop-blur-md p-1 flex items-center justify-center touch-none cursor-pointer shadow-xl"
+                className="relative w-[213px] h-11 rounded-full bg-black/45 border border-white/25 backdrop-blur-md overflow-hidden flex items-center justify-center touch-none cursor-pointer shadow-xl"
               >
                 <div
-                  className="absolute left-1 top-1 bottom-1 w-10 rounded-full bg-[#F3ECD8] text-[#240A0E] flex items-center justify-center text-xs font-extrabold shadow pointer-events-none transition-transform duration-75"
-                  style={{
-                    transform: `translateX(${slideProgress * 212}px)`,
-                  }}
-                >
-                  →
-                </div>
-                <span className="text-xs tracking-wider text-[#F3ECD8]/85 pointer-events-none pl-6">
+                  className="absolute inset-y-0 left-0 bg-[#EAB308]/35 pointer-events-none transition-[width] duration-75"
+                  style={{ width: `${Math.round(slideProgress * 100)}%` }}
+                />
+                <span className="relative z-10 text-[11px] tracking-wider text-[#F3ECD8]/90 pointer-events-none">
                   スライドしてセッション終了
                 </span>
               </div>
@@ -918,7 +949,6 @@ export default function TimerPage() {
                   >
                     {BGM_LIST.map((b) => <option key={b.id} value={b.file}>{b.name}</option>)}
                   </select>
-                  <audio src={selectedBgm} controls loop preload="auto" />
                 </div>
               )}
 
@@ -965,7 +995,7 @@ export default function TimerPage() {
                   <span className="max-w-[140px] truncate">
                     {BGM_LIST.find((b) => b.file === selectedBgm)?.name.replace(/^[^\s]+\s/, '') || 'BGM'}
                   </span>
-                  <span className="text-[10px] text-[#BB8632]">{isMuted ? 'Mute' : 'Play'}</span>
+                  <span className="text-[10px] text-[#BB8632]">{isAudioOff ? 'OFF' : 'ON'}</span>
                 </button>
               </div>
             </div>
@@ -1119,7 +1149,6 @@ export default function TimerPage() {
                 >
                   {BGM_LIST.map((b) => <option key={b.id} value={b.file}>{b.name}</option>)}
                 </select>
-                <audio src={selectedBgm} controls loop preload="auto" />
               </div>
             </div>
           </div>
