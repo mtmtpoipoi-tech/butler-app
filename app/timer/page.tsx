@@ -19,10 +19,10 @@ const POMODORO_CONFIG: ModeConfig = {
 };
 
 const BGM_LIST = [
-  { id: 'cafejazz', name: '☕ カフェジャズ (cafe-jazz.m4a)', file: '/cafe-jazz.m4a' },
-  { id: 'nyarupaka', name: '🌙 深い夜に浮かぶLoop (オルゴール)', file: '/nyarupaka.wav' },
-  { id: 'yukidoke', name: '雪解けの頃 / ruha', file: '/yukidoke.mp4' },
-  { id: 'departure', name: 'Departure / メインBGM', file: '/Departure_7651.mp3' },
+  { id: 'cafejazz', name: 'Ⅰ. カフェジャズ', file: '/cafe-jazz.m4a' },
+  { id: 'nyarupaka', name: 'Ⅱ. 深い夜に浮かぶLoop', file: '/nyarupaka.wav' },
+  { id: 'yukidoke', name: 'Ⅲ. 雪解けの頃', file: '/yukidoke.mp4' },
+  { id: 'departure', name: 'Ⅳ. Departure', file: '/Departure_7651.mp3' },
 ];
 
 const ACTIVITY_LIST = ['勉強', '仕事', '作業', '読書'];
@@ -93,6 +93,7 @@ export default function TimerPage() {
   ];
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const prevBgmRef = useRef<string>(BGM_LIST[0].file);
   const wakeLockRef = useRef<any>(null);
   const pickerRef = useRef<HTMLDivElement | null>(null);
   const scrollTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -276,19 +277,20 @@ export default function TimerPage() {
     };
   }, [isRunning]);
 
-  // 音量・ミュートを常に同期
+  // 音量・ミュートのみを同期（再生位置はリセットしない）
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
     applyAudioSettings(audio, volume, isMuted);
   }, [volume, isMuted, applyAudioSettings]);
 
-  // 再生状態・曲変更時の制御（初動待ちを軽減）
+  // 再生開始/停止・曲変更時の制御
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
 
-    applyAudioSettings(audio, volume, isMuted);
+    const bgmChanged = prevBgmRef.current !== selectedBgm;
+    prevBgmRef.current = selectedBgm;
 
     if (!isRunning) {
       audio.pause();
@@ -302,7 +304,11 @@ export default function TimerPage() {
       });
     };
 
-    audio.currentTime = 0;
+    if (bgmChanged) {
+      audio.currentTime = 0;
+      audio.load();
+    }
+
     if (audio.readyState >= 2) {
       tryPlay();
     } else {
@@ -310,12 +316,12 @@ export default function TimerPage() {
         tryPlay();
       };
       audio.addEventListener('canplay', onCanPlay, { once: true });
-      audio.load();
       return () => {
         audio.removeEventListener('canplay', onCanPlay);
       };
     }
-  }, [isRunning, selectedBgm, applyAudioSettings, volume, isMuted]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isRunning, selectedBgm, applyAudioSettings]);
 
   useEffect(() => {
     let timer: NodeJS.Timeout;
@@ -705,11 +711,6 @@ export default function TimerPage() {
         src={selectedBgm}
         loop
         preload="auto"
-        onVolumeChange={(e) => {
-          const el = e.currentTarget;
-          setVolume(el.volume);
-          setIsMuted(el.muted || el.volume === 0);
-        }}
         style={{ display: 'none' }}
       />
 
@@ -949,7 +950,7 @@ export default function TimerPage() {
               {isBgmDrawerOpen && (
                 <div className="w-full max-w-sm rounded-2xl p-3 bg-black/75 border border-[#BB8632]/50 backdrop-blur-md shadow-2xl flex flex-col gap-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs text-[#BB8632] font-bold">🎵 BGMコントロール</span>
+                    <span className="text-xs text-[#BB8632] font-bold">BGMコントロール</span>
                     <button
                       type="button"
                       onClick={() => setIsBgmDrawerOpen(false)}
@@ -1007,9 +1008,8 @@ export default function TimerPage() {
                   onClick={() => setIsBgmDrawerOpen((o) => !o)}
                   className="px-3.5 py-1.5 rounded-xl bg-black/40 hover:bg-black/60 border border-white/20 backdrop-blur-md flex items-center gap-2 text-xs cursor-pointer"
                 >
-                  <span>🎵</span>
-                  <span className="max-w-[140px] truncate">
-                    {BGM_LIST.find((b) => b.file === selectedBgm)?.name.replace(/^[^\s]+\s/, '') || 'BGM'}
+                  <span className="max-w-[150px] truncate">
+                    {BGM_LIST.find((b) => b.file === selectedBgm)?.name || 'Ⅰ. カフェジャズ'}
                   </span>
                   <span className="text-[10px] text-[#BB8632]">{isAudioOff ? 'OFF' : 'ON'}</span>
                 </button>
@@ -1157,7 +1157,7 @@ export default function TimerPage() {
               </div>
 
               <div className="w-full rounded-xl p-2.5 shadow-inner backdrop-blur-md flex flex-col gap-1.5 border-t pt-2.5" style={{ borderColor: 'rgba(187, 134, 50, 0.3)' }}>
-                <span className="text-[11px] text-[#F3ECD8]/85 tracking-wider text-left">🎵 BGM</span>
+                <span className="text-[11px] text-[#F3ECD8]/85 tracking-wider text-left">BGM</span>
                 <select
                   value={selectedBgm}
                   onChange={(e) => setSelectedBgm(e.target.value)}
