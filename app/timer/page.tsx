@@ -138,6 +138,12 @@ export default function TimerPage() {
     return isRunning ? '/window-forest.jpg' : '/485142.jpg';
   };
 
+  const applyAudioSettings = useCallback((audio: HTMLAudioElement, vol: number, muted: boolean) => {
+    const clampedVol = Math.min(1, Math.max(0, vol));
+    audio.volume = clampedVol;
+    audio.muted = muted || clampedVol === 0;
+  }, []);
+
   // 指定した分（1〜180）をピッカー中央へスクロールする
   const scrollToMinute = useCallback((minute: number, smooth = true) => {
     const el = pickerRef.current;
@@ -270,26 +276,46 @@ export default function TimerPage() {
     };
   }, [isRunning]);
 
-  // 曲変更時に即時ロードして再生待ち（ぐるぐる）を軽減
+  // 音量・ミュートを常に同期
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
-    audio.volume = volume;
-    audio.muted = isMuted || volume === 0;
-  }, [volume, isMuted]);
+    applyAudioSettings(audio, volume, isMuted);
+  }, [volume, isMuted, applyAudioSettings]);
 
+  // 再生状態・曲変更時の制御（初動待ちを軽減）
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
-    audio.load();
-    if (isRunning) {
+
+    applyAudioSettings(audio, volume, isMuted);
+
+    if (!isRunning) {
+      audio.pause();
+      return;
+    }
+
+    const tryPlay = () => {
+      applyAudioSettings(audio, volume, isMuted);
       audio.play().catch((err) => {
         console.log('Audio play error:', err);
       });
+    };
+
+    audio.currentTime = 0;
+    if (audio.readyState >= 2) {
+      tryPlay();
     } else {
-      audio.pause();
+      const onCanPlay = () => {
+        tryPlay();
+      };
+      audio.addEventListener('canplay', onCanPlay, { once: true });
+      audio.load();
+      return () => {
+        audio.removeEventListener('canplay', onCanPlay);
+      };
     }
-  }, [isRunning, selectedBgm]);
+  }, [isRunning, selectedBgm, applyAudioSettings, volume, isMuted]);
 
   useEffect(() => {
     let timer: NodeJS.Timeout;
@@ -384,12 +410,6 @@ export default function TimerPage() {
     }, 350);
   };
 
-  const cycleActivity = (direction: -1 | 1) => {
-    const idx = ACTIVITY_LIST.indexOf(selectedActivity);
-    const nextIdx = (idx + direction + ACTIVITY_LIST.length) % ACTIVITY_LIST.length;
-    setSelectedActivity(ACTIVITY_LIST[nextIdx]);
-  };
-
   // 中央HUDのドラッグ移動
   const handleHudPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -418,14 +438,16 @@ export default function TimerPage() {
     try { e.currentTarget.releasePointerCapture(e.pointerId); } catch {}
   };
 
-  // 下部「スライドしてセッション終了」（約2/3幅）
+  // 下部「スライドしてセッション終了」（約2/3幅・左丸ノブあり・矢印なし）
   const updateSlideFromClientX = (clientX: number) => {
     const track = slideTrackRef.current;
     if (!track) return;
     const rect = track.getBoundingClientRect();
-    const progress = Math.min(1, Math.max(0, (clientX - rect.left) / Math.max(1, rect.width)));
+    const knobSize = 36;
+    const maxTravel = Math.max(1, rect.width - knobSize - 8);
+    const progress = Math.min(1, Math.max(0, (clientX - rect.left - 4 - knobSize / 2) / maxTravel));
     setSlideProgress(progress);
-    if (progress >= 0.85) {
+    if (progress >= 0.88) {
       isSlidingRef.current = false;
       handleReset();
     }
@@ -446,7 +468,7 @@ export default function TimerPage() {
     if (!isSlidingRef.current) return;
     isSlidingRef.current = false;
     try { e.currentTarget.releasePointerCapture(e.pointerId); } catch {}
-    if (slideProgress < 0.85) {
+    if (slideProgress < 0.88) {
       setSlideProgress(0);
     }
   };
@@ -662,7 +684,6 @@ export default function TimerPage() {
         }
         .gothic-btn:hover { filter: brightness(1.15); transform: translateY(-1px); }
         .gothic-btn:active { transform: translateY(1px); }
-        audio { height: 28px; border-radius: 8px; filter: invert(0.9) hue-rotate(180deg); width: 100%; }
 
         /* アラーム風ドラムスクロール */
         .alarm-drum-scroll {
@@ -679,7 +700,18 @@ export default function TimerPage() {
         }
       `}</style>
 
-      <audio ref={audioRef} src={selectedBgm} loop preload="metadata" style={{ display: 'none' }} />
+      <audio
+        ref={audioRef}
+        src={selectedBgm}
+        loop
+        preload="auto"
+        onVolumeChange={(e) => {
+          const el = e.currentTarget;
+          setVolume(el.volume);
+          setIsMuted(el.muted || el.volume === 0);
+        }}
+        style={{ display: 'none' }}
+      />
 
       <div
         className="min-h-screen flex flex-col items-center justify-center p-3 sm:p-5 bg-cover bg-center bg-no-repeat relative text-[#F3ECD8]"
@@ -776,15 +808,18 @@ export default function TimerPage() {
                 {isVolumeSliderOpen && (
                   <div className="w-52 rounded-2xl p-3 bg-black/80 border border-[#BB8632]/60 backdrop-blur-md shadow-2xl flex flex-col gap-2">
                     <div className="flex items-center justify-between text-[11px]">
-                      <span className="text-[#BB8632] font-bold">音量調節 ({Math.round(volume * 100)}%)</span>
+                      <span className="text-[#BB8632] font-bold">
+                        音量調節 ({isAudioOff ? 0 : Math.round(volume * 100)}%)
+                      </span>
                       <button
                         type="button"
                         onClick={() => {
-                          if (isMuted) {
-                            setIsMuted(false);
-                            if (volume === 0) setVolume(0.6);
-                          } else {
-                            setIsMuted(true);
+                          const nextMuted = !isAudioOff;
+                          const nextVol = nextMuted ? 0 : volume === 0 ? 0.6 : volume;
+                          setIsMuted(nextMuted);
+                          if (!nextMuted && volume === 0) setVolume(0.6);
+                          if (audioRef.current) {
+                            applyAudioSettings(audioRef.current, nextVol, nextMuted);
                           }
                         }}
                         className="text-[#F3ECD8]/85 hover:text-[#BB8632] underline cursor-pointer"
@@ -797,11 +832,15 @@ export default function TimerPage() {
                       min={0}
                       max={1}
                       step={0.01}
-                      value={isMuted ? 0 : volume}
+                      value={isAudioOff ? 0 : volume}
                       onChange={(e) => {
                         const v = Number(e.target.value);
+                        const nextMuted = v === 0;
                         setVolume(v);
-                        setIsMuted(v === 0);
+                        setIsMuted(nextMuted);
+                        if (audioRef.current) {
+                          applyAudioSettings(audioRef.current, v, nextMuted);
+                        }
                       }}
                       className="w-full accent-[#EAB308] cursor-pointer"
                     />
@@ -835,19 +874,6 @@ export default function TimerPage() {
                   style={{ transform: `translate(${hudOffset.x}px, ${hudOffset.y}px)` }}
                   className="relative flex items-center justify-center touch-none cursor-grab active:cursor-grabbing"
                 >
-                  {/* 左右の作業内容切り替え矢印 */}
-                  {!isBreak && (
-                    <button
-                      type="button"
-                      onPointerDown={(e) => e.stopPropagation()}
-                      onClick={() => cycleActivity(-1)}
-                      className="absolute -left-11 sm:-left-14 w-9 h-9 rounded-full bg-black/30 hover:bg-black/55 border border-white/20 flex items-center justify-center text-xl text-[#F3ECD8]/85 cursor-pointer"
-                      title="前の作業内容"
-                    >
-                      ‹
-                    </button>
-                  )}
-
                   <div className="relative w-64 h-64 sm:w-72 sm:h-72 rounded-full bg-black/20 backdrop-blur-[3px] border border-white/25 shadow-2xl flex flex-col items-center justify-center px-5 text-center">
                     <svg
                       className="absolute inset-0 w-full h-full -rotate-90 pointer-events-none"
@@ -887,18 +913,6 @@ export default function TimerPage() {
                       {isBreak ? '休憩中 — 上部∨で非表示切替' : `取り組中：${selectedActivity}`}
                     </p>
                   </div>
-
-                  {!isBreak && (
-                    <button
-                      type="button"
-                      onPointerDown={(e) => e.stopPropagation()}
-                      onClick={() => cycleActivity(1)}
-                      className="absolute -right-11 sm:-right-14 w-9 h-9 rounded-full bg-black/30 hover:bg-black/55 border border-white/20 flex items-center justify-center text-xl text-[#F3ECD8]/85 cursor-pointer"
-                      title="次の作業内容"
-                    >
-                      ›
-                    </button>
-                  )}
                 </div>
               ) : (
                 <button
@@ -911,7 +925,7 @@ export default function TimerPage() {
               )}
             </div>
 
-            {/* 下部：スライド終了バー（約2/3幅）＆左右ミニステータス/BGM */}
+            {/* 下部：スライド終了バー（左丸ノブあり・矢印なし）＆左右ミニステータス/BGM */}
             <div className="flex flex-col items-center gap-3 w-full max-w-xl mx-auto">
               <div
                 ref={slideTrackRef}
@@ -919,13 +933,15 @@ export default function TimerPage() {
                 onPointerMove={handleSlidePointerMove}
                 onPointerUp={handleSlidePointerUp}
                 onPointerCancel={handleSlidePointerUp}
-                className="relative w-[213px] h-11 rounded-full bg-black/45 border border-white/25 backdrop-blur-md overflow-hidden flex items-center justify-center touch-none cursor-pointer shadow-xl"
+                className="relative w-[213px] h-11 rounded-full bg-black/45 border border-white/25 backdrop-blur-md p-1 flex items-center justify-center touch-none cursor-pointer shadow-xl"
               >
                 <div
-                  className="absolute inset-y-0 left-0 bg-[#EAB308]/35 pointer-events-none transition-[width] duration-75"
-                  style={{ width: `${Math.round(slideProgress * 100)}%` }}
+                  className="absolute left-1 top-1 bottom-1 w-9 rounded-full bg-[#F3ECD8] shadow pointer-events-none transition-transform duration-75"
+                  style={{
+                    transform: `translateX(${slideProgress * 168}px)`,
+                  }}
                 />
-                <span className="relative z-10 text-[11px] tracking-wider text-[#F3ECD8]/90 pointer-events-none">
+                <span className="text-[11px] tracking-wider text-[#F3ECD8]/90 pointer-events-none pl-7">
                   スライドしてセッション終了
                 </span>
               </div>
