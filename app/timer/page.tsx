@@ -50,6 +50,7 @@ export default function TimerPage() {
   // タイマー中のHUD構造用ステート
   const [isHudVisible, setIsHudVisible] = useState<boolean>(true);
   const [isBgmDrawerOpen, setIsBgmDrawerOpen] = useState<boolean>(false);
+  const [isActivityMenuOpen, setIsActivityMenuOpen] = useState<boolean>(false);
   const [isMuted, setIsMuted] = useState<boolean>(false);
   const [hudOffset, setHudOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [slideProgress, setSlideProgress] = useState<number>(0);
@@ -339,12 +340,18 @@ export default function TimerPage() {
   const ringRadius = 112;
   const ringCircumference = 2 * Math.PI * ringRadius;
   const ringDashOffset = ringCircumference * (1 - progressRatio);
+  const ringStrokeColor = entryChoice === 'library' ? '#60A5FA' : '#EAB308';
+  const ringGlowFilter =
+    entryChoice === 'library'
+      ? 'drop-shadow(0 0 10px rgba(96, 165, 250, 0.85))'
+      : 'drop-shadow(0 0 10px rgba(234, 179, 8, 0.85))';
 
   const toggleTimer = () => {
     setIsFadingToBlack(true);
     setTimeout(() => {
       setIsRunning((prev) => !prev);
       setSlideProgress(0);
+      setIsActivityMenuOpen(false);
       setIsFadingToBlack(false);
     }, 300);
   };
@@ -357,6 +364,7 @@ export default function TimerPage() {
       setSlideProgress(0);
       setHudOffset({ x: 0, y: 0 });
       setIsBgmDrawerOpen(false);
+      setIsActivityMenuOpen(false);
       setTimeLeft(getActiveWorkSeconds(currentMode, customWorkMinutes));
       setIsFadingToBlack(false);
       if (audioRef.current) {
@@ -721,76 +729,36 @@ export default function TimerPage() {
         ) : isRunning ? (
           /* 📱 添付画像風のタイマー中オーバーレイ構造 */
           <div className="fixed inset-0 z-20 flex flex-col justify-between p-4 sm:p-6 select-none overflow-hidden">
-            {/* 上部バー：左上メニュー、右上ミニHUD＆操作ピル */}
+            {/* 上部バー：左上メニュー、右上操作ピル */}
             <div className="flex items-start justify-between gap-3">
-              <div className="flex flex-col gap-2">
-                <button
-                  type="button"
-                  onClick={() => setIsScheduleModalOpen(true)}
-                  title="作業記録手帳"
-                  className="w-10 h-10 rounded-full bg-black/45 hover:bg-black/65 border border-white/25 backdrop-blur-md flex items-center justify-center text-base text-[#F3ECD8] cursor-pointer shadow-lg"
-                >
-                  ☰
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsRunning(false);
-                    setEntryChoice('pending');
-                  }}
-                  title="入室選択へ"
-                  className="w-10 h-10 rounded-full bg-black/35 hover:bg-black/60 border border-white/20 backdrop-blur-md flex items-center justify-center text-[10px] font-bold text-[#F3ECD8]/90 cursor-pointer"
-                >
-                  室
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => setIsScheduleModalOpen(true)}
+                title="作業記録手帳"
+                className="w-10 h-10 rounded-full bg-black/45 hover:bg-black/65 border border-white/25 backdrop-blur-md flex items-center justify-center text-base text-[#F3ECD8] cursor-pointer shadow-lg"
+              >
+                ☰
+              </button>
 
               <div className="flex flex-col items-end gap-1.5">
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setIsBreak((b) => !b)}
-                    title="休憩/集中切替"
-                    className="w-9 h-9 rounded-full bg-black/45 hover:bg-black/65 border border-white/25 backdrop-blur-md flex items-center justify-center text-sm cursor-pointer"
-                  >
-                    {isBreak ? '☕' : '📖'}
-                  </button>
-                  <div className="flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-black/45 border border-white/25 backdrop-blur-md shadow-lg">
-                    <span className="text-sm sm:text-base font-bold tracking-widest text-[#F3ECD8] tabular-nums">
-                      {formatTime(timeLeft)}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setIsHudVisible((v) => !v)}
-                      className="text-xs text-[#F3ECD8]/85 hover:text-white cursor-pointer leading-none"
-                      aria-label="HUD表示切替"
-                    >
-                      {isHudVisible ? '∧' : '∨'}
-                    </button>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-3 px-4 py-1.5 rounded-full bg-black/45 border border-white/20 backdrop-blur-md text-[#F3ECD8]">
-                  <button
-                    type="button"
-                    onClick={toggleTimer}
-                    className="text-xs font-bold hover:text-[#BB8632] cursor-pointer px-1"
-                    title="一時停止"
-                  >
-                    ⏸
-                  </button>
+                <div className="flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-black/45 border border-white/20 backdrop-blur-md text-[#F3ECD8] shadow-lg">
                   <button
                     type="button"
                     onClick={() => setIsMuted((m) => !m)}
-                    className="text-xs font-bold hover:text-[#BB8632] cursor-pointer px-1"
+                    className="text-xs font-bold hover:text-[#BB8632] cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
                     title={isMuted ? 'ミュート解除' : 'ミュート'}
                   >
-                    {isMuted ? '🔇' : '🔊'}
+                    <span>{isMuted ? '🔇' : '🔊'}</span>
+                    <span>音量</span>
+                    <span className={isMuted ? 'text-white/60' : 'text-[#BB8632]'}>
+                      音：{isMuted ? 'OFF' : 'ON'}
+                    </span>
                   </button>
+                  <span className="text-white/25">|</span>
                   <button
                     type="button"
                     onClick={() => setIsBgmDrawerOpen((o) => !o)}
-                    className="text-xs font-bold hover:text-[#BB8632] cursor-pointer px-1"
+                    className="text-xs font-bold hover:text-[#BB8632] cursor-pointer px-0.5"
                     title="BGM設定"
                   >
                     🎵
@@ -798,16 +766,26 @@ export default function TimerPage() {
                   <button
                     type="button"
                     onClick={handleReset}
-                    className="text-xs font-bold hover:text-red-300 cursor-pointer px-1"
+                    className="text-xs font-bold hover:text-red-300 cursor-pointer px-0.5"
                     title="セッションリセット"
                   >
                     ✕
                   </button>
                 </div>
 
-                <span className="text-[11px] tracking-wider text-[#F3ECD8]/80 drop-shadow pr-1">
-                  {isBreak ? 'Break Session' : `${getActiveModeTitle()}`}
-                </span>
+                <div className="flex items-center gap-1.5 pr-1">
+                  <span className="text-[11px] tracking-wider text-[#F3ECD8]/80 drop-shadow">
+                    {isBreak ? 'Break Session' : getActiveModeTitle()}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setIsHudVisible((v) => !v)}
+                    className="text-xs text-[#F3ECD8]/85 hover:text-white cursor-pointer leading-none"
+                    aria-label="HUD表示切替"
+                  >
+                    {isHudVisible ? '∧' : '∨'}
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -835,8 +813,12 @@ export default function TimerPage() {
                     </button>
                   )}
 
-                  <div className="relative w-64 h-64 sm:w-72 sm:h-72 rounded-full bg-black/35 backdrop-blur-md border border-white/25 shadow-2xl flex flex-col items-center justify-center px-5 text-center">
-                    <svg className="absolute inset-0 w-full h-full -rotate-90 pointer-events-none" viewBox="0 0 256 256">
+                  <div className="relative w-64 h-64 sm:w-72 sm:h-72 rounded-full bg-black/20 backdrop-blur-[3px] border border-white/25 shadow-2xl flex flex-col items-center justify-center px-5 text-center">
+                    <svg
+                      className="absolute inset-0 w-full h-full -rotate-90 pointer-events-none"
+                      viewBox="0 0 256 256"
+                      style={{ filter: ringGlowFilter }}
+                    >
                       <circle
                         cx="128"
                         cy="128"
@@ -850,8 +832,8 @@ export default function TimerPage() {
                         cy="128"
                         r={ringRadius}
                         fill="none"
-                        stroke="#BB8632"
-                        strokeWidth="5"
+                        stroke={ringStrokeColor}
+                        strokeWidth="5.5"
                         strokeLinecap="round"
                         strokeDasharray={ringCircumference}
                         strokeDashoffset={ringDashOffset}
@@ -867,7 +849,7 @@ export default function TimerPage() {
                       {shortClockStr || '--:--'}
                     </p>
                     <p className="text-[11px] text-[#F3ECD8]/75 mt-2 leading-snug">
-                      {isBreak ? '休憩中 — 画面上部∨で非表示切替' : `取り組中：${selectedActivity}`}
+                      {isBreak ? '休憩中 — 上部∨で非表示切替' : `取り組中：${selectedActivity}`}
                     </p>
                   </div>
 
@@ -940,15 +922,39 @@ export default function TimerPage() {
                 </div>
               )}
 
-              <div className="w-full flex items-end justify-between gap-2 text-[#F3ECD8]">
-                <button
-                  type="button"
-                  onClick={() => setIsScheduleModalOpen(true)}
-                  className="text-left px-3 py-1.5 rounded-xl bg-black/40 hover:bg-black/60 border border-white/20 backdrop-blur-md cursor-pointer"
-                >
-                  <div className="text-[10px] text-[#F3ECD8]/75">{shortClockStr || '--:--'}</div>
-                  <div className="text-xs font-bold tracking-wider"># {selectedActivity} ▾</div>
-                </button>
+              <div className="w-full flex items-end justify-between gap-2 text-[#F3ECD8] relative">
+                <div className="relative">
+                  {isActivityMenuOpen && (
+                    <div className="absolute bottom-full left-0 mb-2 rounded-xl bg-black/80 border border-[#BB8632]/60 backdrop-blur-md p-1.5 flex flex-col gap-1 shadow-2xl min-w-[110px]">
+                      {ACTIVITY_LIST.map((act) => (
+                        <button
+                          key={act}
+                          type="button"
+                          onClick={() => {
+                            setSelectedActivity(act);
+                            setIsActivityMenuOpen(false);
+                          }}
+                          className={`px-3 py-1.5 rounded-lg text-xs text-left font-bold cursor-pointer transition ${
+                            selectedActivity === act
+                              ? 'bg-[#BB8632] text-[#1A070B]'
+                              : 'text-[#F3ECD8] hover:bg-white/10'
+                          }`}
+                        >
+                          # {act}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => setIsActivityMenuOpen((o) => !o)}
+                    className="text-left px-3 py-1.5 rounded-xl bg-black/40 hover:bg-black/60 border border-white/20 backdrop-blur-md cursor-pointer"
+                  >
+                    <div className="text-[10px] text-[#F3ECD8]/75">{shortClockStr || '--:--'}</div>
+                    <div className="text-xs font-bold tracking-wider"># {selectedActivity} ▾</div>
+                  </button>
+                </div>
 
                 <button
                   type="button"
