@@ -47,7 +47,15 @@ export default function TimerPage() {
   const [isRunning, setIsRunning] = useState<boolean>(false);
   const [selectedActivity, setSelectedActivity] = useState<string>('勉強');
 
+  // タイマー中のHUD構造用ステート
+  const [isHudVisible, setIsHudVisible] = useState<boolean>(true);
+  const [isBgmDrawerOpen, setIsBgmDrawerOpen] = useState<boolean>(false);
+  const [isMuted, setIsMuted] = useState<boolean>(false);
+  const [hudOffset, setHudOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [slideProgress, setSlideProgress] = useState<number>(0);
+
   const [dateTimeStr, setDateTimeStr] = useState<string>('');
+  const [shortClockStr, setShortClockStr] = useState<string>('');
   const [isMounted, setIsMounted] = useState<boolean>(false);
   const [isTransitioning, setIsTransitioning] = useState<boolean>(false);
   const [isFadingToBlack, setIsFadingToBlack] = useState<boolean>(false);
@@ -86,6 +94,17 @@ export default function TimerPage() {
   const pickerRef = useRef<HTMLDivElement | null>(null);
   const scrollTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const isProgrammaticScrollRef = useRef<boolean>(false);
+
+  const dragStateRef = useRef<{ active: boolean; startX: number; startY: number; originX: number; originY: number }>({
+    active: false,
+    startX: 0,
+    startY: 0,
+    originX: 0,
+    originY: 0,
+  });
+
+  const slideTrackRef = useRef<HTMLDivElement | null>(null);
+  const isSlidingRef = useRef<boolean>(false);
 
   const getTodayStr = () => {
     const d = new Date();
@@ -196,6 +215,11 @@ export default function TimerPage() {
       const now = new Date();
       const days = ['日', '月', '火', '水', '木', '金', '土'];
       setDateTimeStr(`${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日 (${days[now.getDay()]}) ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`);
+      const h = now.getHours();
+      const ampm = h >= 12 ? 'PM' : 'AM';
+      const h12 = String(h % 12 === 0 ? 12 : h % 12).padStart(2, '0');
+      const min = String(now.getMinutes()).padStart(2, '0');
+      setShortClockStr(`${ampm} ${h12}:${min}`);
     };
     updateDateTime();
     const interval = setInterval(updateDateTime, 1000);
@@ -245,6 +269,7 @@ export default function TimerPage() {
 
   useEffect(() => {
     if (!audioRef.current) return;
+    audioRef.current.muted = isMuted;
     if (isRunning) {
       audioRef.current.play().catch((err) => {
         console.log("Autoplay was prevented:", err);
@@ -252,7 +277,7 @@ export default function TimerPage() {
     } else {
       audioRef.current.pause();
     }
-  }, [isRunning, selectedBgm]);
+  }, [isRunning, selectedBgm, isMuted]);
 
   useEffect(() => {
     let timer: NodeJS.Timeout;
@@ -309,12 +334,19 @@ export default function TimerPage() {
 
   const formatTime = (seconds: number) => `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
 
+  const totalSessionSeconds = Math.max(1, isBreak ? (getActiveBreakSeconds(currentMode) || 1) : getActiveWorkSeconds(currentMode, customWorkMinutes));
+  const progressRatio = Math.min(1, Math.max(0, (totalSessionSeconds - timeLeft) / totalSessionSeconds));
+  const ringRadius = 112;
+  const ringCircumference = 2 * Math.PI * ringRadius;
+  const ringDashOffset = ringCircumference * (1 - progressRatio);
+
   const toggleTimer = () => {
     setIsFadingToBlack(true);
     setTimeout(() => {
-      setIsRunning(!isRunning);
+      setIsRunning((prev) => !prev);
+      setSlideProgress(0);
       setIsFadingToBlack(false);
-    }, 400);
+    }, 300);
   };
 
   const handleReset = () => {
@@ -322,13 +354,85 @@ export default function TimerPage() {
     setTimeout(() => {
       setIsRunning(false);
       setIsBreak(false);
+      setSlideProgress(0);
+      setHudOffset({ x: 0, y: 0 });
+      setIsBgmDrawerOpen(false);
       setTimeLeft(getActiveWorkSeconds(currentMode, customWorkMinutes));
       setIsFadingToBlack(false);
       if (audioRef.current) {
         audioRef.current.pause();
         audioRef.current.currentTime = 0;
       }
-    }, 400);
+    }, 350);
+  };
+
+  const cycleActivity = (direction: -1 | 1) => {
+    const idx = ACTIVITY_LIST.indexOf(selectedActivity);
+    const nextIdx = (idx + direction + ACTIVITY_LIST.length) % ACTIVITY_LIST.length;
+    setSelectedActivity(ACTIVITY_LIST[nextIdx]);
+  };
+
+  // 中央HUDのドラッグ移動
+  const handleHudPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    dragStateRef.current = {
+      active: true,
+      startX: e.clientX,
+      startY: e.clientY,
+      originX: hudOffset.x,
+      originY: hudOffset.y,
+    };
+  };
+
+  const handleHudPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!dragStateRef.current.active) return;
+    const dx = e.clientX - dragStateRef.current.startX;
+    const dy = e.clientY - dragStateRef.current.startY;
+    setHudOffset({
+      x: Math.max(-120, Math.min(120, dragStateRef.current.originX + dx)),
+      y: Math.max(-140, Math.min(140, dragStateRef.current.originY + dy)),
+    });
+  };
+
+  const handleHudPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!dragStateRef.current.active) return;
+    dragStateRef.current.active = false;
+    try { e.currentTarget.releasePointerCapture(e.pointerId); } catch {}
+  };
+
+  // 下部「スライドしてセッション終了」
+  const updateSlideFromClientX = (clientX: number) => {
+    const track = slideTrackRef.current;
+    if (!track) return;
+    const rect = track.getBoundingClientRect();
+    const knobSize = 44;
+    const maxTravel = Math.max(1, rect.width - knobSize - 8);
+    const progress = Math.min(1, Math.max(0, (clientX - rect.left - 4 - knobSize / 2) / maxTravel));
+    setSlideProgress(progress);
+    if (progress >= 0.88) {
+      isSlidingRef.current = false;
+      handleReset();
+    }
+  };
+
+  const handleSlidePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    isSlidingRef.current = true;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    updateSlideFromClientX(e.clientX);
+  };
+
+  const handleSlidePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isSlidingRef.current) return;
+    updateSlideFromClientX(e.clientX);
+  };
+
+  const handleSlidePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isSlidingRef.current) return;
+    isSlidingRef.current = false;
+    try { e.currentTarget.releasePointerCapture(e.pointerId); } catch {}
+    if (slideProgress < 0.88) {
+      setSlideProgress(0);
+    }
   };
 
   const renderTodaySummary = () => {
@@ -572,7 +676,7 @@ export default function TimerPage() {
                   ? 'bg-black/25'
                   : 'bg-black/45 backdrop-blur-[1px]'
                 : isRunning
-                  ? 'bg-black/10'
+                  ? 'bg-black/15'
                   : 'bg-black/40 backdrop-blur-[1px]'
           }`}
         />
@@ -615,32 +719,248 @@ export default function TimerPage() {
             </div>
           </div>
         ) : isRunning ? (
-          <div className="relative z-10 w-full max-w-lg flex flex-col items-center text-center px-4 py-6">
-            <div className="absolute top-3 left-4 flex items-center gap-3">
-              <button onClick={toggleTimer} type="button" className="px-3.5 py-1 rounded-lg text-xs font-bold tracking-wider text-[#F3ECD8] bg-black/50 hover:bg-black/70 border border-[#BB8632]/60 backdrop-blur-md cursor-pointer shadow-lg z-20 lowercase">
-                ⏸ paused
-              </button>
-            </div>
-
-            <div className="my-6">
-              <p className="text-lg sm:text-2xl font-bold tracking-widest text-[#F3ECD8] mb-2">{dateTimeStr || '----年--月--日 (-) --:--:--'}</p>
-              <div className="text-6xl sm:text-8xl font-extrabold tracking-widest text-[#F3ECD8] my-3 font-serif">{formatTime(timeLeft)}</div>
-              <p className="text-sm tracking-widest text-[#F3ECD8] font-bold">
-                {isBreak ? '現在休憩中' : `現在取り組中：${selectedActivity}`}
-              </p>
-            </div>
-
-            <div className="mt-6 w-full max-w-sm rounded-2xl p-3 backdrop-blur-md flex flex-col gap-2 bg-black/70 border border-[#BB8632]/50 shadow-2xl z-20">
-              <div className="flex flex-col gap-1">
-                <span className="text-xs text-[#F3ECD8] tracking-wider">🎵 BGM</span>
-                <select
-                  value={selectedBgm}
-                  onChange={(e) => setSelectedBgm(e.target.value)}
-                  className="text-xs rounded-lg px-2 py-1 outline-none cursor-pointer bg-black/85 text-[#F3ECD8] border border-[#BB8632]/50"
+          /* 📱 添付画像風のタイマー中オーバーレイ構造 */
+          <div className="fixed inset-0 z-20 flex flex-col justify-between p-4 sm:p-6 select-none overflow-hidden">
+            {/* 上部バー：左上メニュー、右上ミニHUD＆操作ピル */}
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex flex-col gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsScheduleModalOpen(true)}
+                  title="作業記録手帳"
+                  className="w-10 h-10 rounded-full bg-black/45 hover:bg-black/65 border border-white/25 backdrop-blur-md flex items-center justify-center text-base text-[#F3ECD8] cursor-pointer shadow-lg"
                 >
-                  {BGM_LIST.map((b) => <option key={b.id} value={b.file}>{b.name}</option>)}
-                </select>
-                <audio src={selectedBgm} controls loop preload="auto" />
+                  ☰
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsRunning(false);
+                    setEntryChoice('pending');
+                  }}
+                  title="入室選択へ"
+                  className="w-10 h-10 rounded-full bg-black/35 hover:bg-black/60 border border-white/20 backdrop-blur-md flex items-center justify-center text-[10px] font-bold text-[#F3ECD8]/90 cursor-pointer"
+                >
+                  室
+                </button>
+              </div>
+
+              <div className="flex flex-col items-end gap-1.5">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsBreak((b) => !b)}
+                    title="休憩/集中切替"
+                    className="w-9 h-9 rounded-full bg-black/45 hover:bg-black/65 border border-white/25 backdrop-blur-md flex items-center justify-center text-sm cursor-pointer"
+                  >
+                    {isBreak ? '☕' : '📖'}
+                  </button>
+                  <div className="flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-black/45 border border-white/25 backdrop-blur-md shadow-lg">
+                    <span className="text-sm sm:text-base font-bold tracking-widest text-[#F3ECD8] tabular-nums">
+                      {formatTime(timeLeft)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setIsHudVisible((v) => !v)}
+                      className="text-xs text-[#F3ECD8]/85 hover:text-white cursor-pointer leading-none"
+                      aria-label="HUD表示切替"
+                    >
+                      {isHudVisible ? '∧' : '∨'}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3 px-4 py-1.5 rounded-full bg-black/45 border border-white/20 backdrop-blur-md text-[#F3ECD8]">
+                  <button
+                    type="button"
+                    onClick={toggleTimer}
+                    className="text-xs font-bold hover:text-[#BB8632] cursor-pointer px-1"
+                    title="一時停止"
+                  >
+                    ⏸
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsMuted((m) => !m)}
+                    className="text-xs font-bold hover:text-[#BB8632] cursor-pointer px-1"
+                    title={isMuted ? 'ミュート解除' : 'ミュート'}
+                  >
+                    {isMuted ? '🔇' : '🔊'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsBgmDrawerOpen((o) => !o)}
+                    className="text-xs font-bold hover:text-[#BB8632] cursor-pointer px-1"
+                    title="BGM設定"
+                  >
+                    🎵
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleReset}
+                    className="text-xs font-bold hover:text-red-300 cursor-pointer px-1"
+                    title="セッションリセット"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                <span className="text-[11px] tracking-wider text-[#F3ECD8]/80 drop-shadow pr-1">
+                  {isBreak ? 'Break Session' : `${getActiveModeTitle()}`}
+                </span>
+              </div>
+            </div>
+
+            {/* 中央：円形プログレスリング＆ドラッグ移動HUD */}
+            <div className="flex-1 flex items-center justify-center relative">
+              {isHudVisible ? (
+                <div
+                  onPointerDown={handleHudPointerDown}
+                  onPointerMove={handleHudPointerMove}
+                  onPointerUp={handleHudPointerUp}
+                  onPointerCancel={handleHudPointerUp}
+                  style={{ transform: `translate(${hudOffset.x}px, ${hudOffset.y}px)` }}
+                  className="relative flex items-center justify-center touch-none cursor-grab active:cursor-grabbing"
+                >
+                  {/* 左右の作業内容切り替え矢印 */}
+                  {!isBreak && (
+                    <button
+                      type="button"
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={() => cycleActivity(-1)}
+                      className="absolute -left-11 sm:-left-14 w-9 h-9 rounded-full bg-black/30 hover:bg-black/55 border border-white/20 flex items-center justify-center text-xl text-[#F3ECD8]/85 cursor-pointer"
+                      title="前の作業内容"
+                    >
+                      ‹
+                    </button>
+                  )}
+
+                  <div className="relative w-64 h-64 sm:w-72 sm:h-72 rounded-full bg-black/35 backdrop-blur-md border border-white/25 shadow-2xl flex flex-col items-center justify-center px-5 text-center">
+                    <svg className="absolute inset-0 w-full h-full -rotate-90 pointer-events-none" viewBox="0 0 256 256">
+                      <circle
+                        cx="128"
+                        cy="128"
+                        r={ringRadius}
+                        fill="none"
+                        stroke="rgba(255,255,255,0.16)"
+                        strokeWidth="5"
+                      />
+                      <circle
+                        cx="128"
+                        cy="128"
+                        r={ringRadius}
+                        fill="none"
+                        stroke="#BB8632"
+                        strokeWidth="5"
+                        strokeLinecap="round"
+                        strokeDasharray={ringCircumference}
+                        strokeDashoffset={ringDashOffset}
+                        className="transition-[stroke-dashoffset] duration-500 ease-linear"
+                      />
+                    </svg>
+
+                    <span className="text-base text-[#F3ECD8]/80 mb-1" title="ドラッグで移動">✥</span>
+                    <div className="text-5xl sm:text-6xl font-extrabold tracking-widest text-[#F3ECD8] tabular-nums">
+                      {formatTime(timeLeft)}
+                    </div>
+                    <p className="text-xs sm:text-sm tracking-widest text-[#F3ECD8]/85 mt-1.5 font-semibold">
+                      {shortClockStr || '--:--'}
+                    </p>
+                    <p className="text-[11px] text-[#F3ECD8]/75 mt-2 leading-snug">
+                      {isBreak ? '休憩中 — 画面上部∨で非表示切替' : `取り組中：${selectedActivity}`}
+                    </p>
+                  </div>
+
+                  {!isBreak && (
+                    <button
+                      type="button"
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={() => cycleActivity(1)}
+                      className="absolute -right-11 sm:-right-14 w-9 h-9 rounded-full bg-black/30 hover:bg-black/55 border border-white/20 flex items-center justify-center text-xl text-[#F3ECD8]/85 cursor-pointer"
+                      title="次の作業内容"
+                    >
+                      ›
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setIsHudVisible(true)}
+                  className="px-4 py-2 rounded-full bg-black/45 border border-white/25 backdrop-blur-md text-xs tracking-wider text-[#F3ECD8] cursor-pointer"
+                >
+                  ∨ タイマーを表示
+                </button>
+              )}
+            </div>
+
+            {/* 下部：スライド終了バー＆左右ミニステータス/BGM */}
+            <div className="flex flex-col items-center gap-3 w-full max-w-xl mx-auto">
+              <div
+                ref={slideTrackRef}
+                onPointerDown={handleSlidePointerDown}
+                onPointerMove={handleSlidePointerMove}
+                onPointerUp={handleSlidePointerUp}
+                onPointerCancel={handleSlidePointerUp}
+                className="relative w-full max-w-xs h-12 rounded-full bg-black/45 border border-white/25 backdrop-blur-md p-1 flex items-center justify-center touch-none cursor-pointer shadow-xl"
+              >
+                <div
+                  className="absolute left-1 top-1 bottom-1 w-10 rounded-full bg-[#F3ECD8] text-[#240A0E] flex items-center justify-center text-xs font-extrabold shadow pointer-events-none transition-transform duration-75"
+                  style={{
+                    transform: `translateX(${slideProgress * 212}px)`,
+                  }}
+                >
+                  →
+                </div>
+                <span className="text-xs tracking-wider text-[#F3ECD8]/85 pointer-events-none pl-6">
+                  スライドしてセッション終了
+                </span>
+              </div>
+
+              {isBgmDrawerOpen && (
+                <div className="w-full max-w-sm rounded-2xl p-3 bg-black/75 border border-[#BB8632]/50 backdrop-blur-md shadow-2xl flex flex-col gap-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs text-[#BB8632] font-bold">🎵 BGMコントロール</span>
+                    <button
+                      type="button"
+                      onClick={() => setIsBgmDrawerOpen(false)}
+                      className="text-[11px] text-[#F3ECD8]/70 hover:text-white cursor-pointer"
+                    >
+                      閉じる ✕
+                    </button>
+                  </div>
+                  <select
+                    value={selectedBgm}
+                    onChange={(e) => setSelectedBgm(e.target.value)}
+                    className="text-xs rounded-lg px-2 py-1.5 outline-none cursor-pointer bg-black/85 text-[#F3ECD8] border border-[#BB8632]/50"
+                  >
+                    {BGM_LIST.map((b) => <option key={b.id} value={b.file}>{b.name}</option>)}
+                  </select>
+                  <audio src={selectedBgm} controls loop preload="auto" />
+                </div>
+              )}
+
+              <div className="w-full flex items-end justify-between gap-2 text-[#F3ECD8]">
+                <button
+                  type="button"
+                  onClick={() => setIsScheduleModalOpen(true)}
+                  className="text-left px-3 py-1.5 rounded-xl bg-black/40 hover:bg-black/60 border border-white/20 backdrop-blur-md cursor-pointer"
+                >
+                  <div className="text-[10px] text-[#F3ECD8]/75">{shortClockStr || '--:--'}</div>
+                  <div className="text-xs font-bold tracking-wider"># {selectedActivity} ▾</div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setIsBgmDrawerOpen((o) => !o)}
+                  className="px-3.5 py-1.5 rounded-xl bg-black/40 hover:bg-black/60 border border-white/20 backdrop-blur-md flex items-center gap-2 text-xs cursor-pointer"
+                >
+                  <span>🎵</span>
+                  <span className="max-w-[140px] truncate">
+                    {BGM_LIST.find((b) => b.file === selectedBgm)?.name.replace(/^[^\s]+\s/, '') || 'BGM'}
+                  </span>
+                  <span className="text-[10px] text-[#BB8632]">{isMuted ? 'Mute' : 'Play'}</span>
+                </button>
               </div>
             </div>
           </div>
