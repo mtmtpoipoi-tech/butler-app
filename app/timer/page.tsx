@@ -743,7 +743,7 @@ export default function TimerPage() {
                 onClick={handleNavigateHome}
                 className="text-[11px] text-[#BB8632] hover:underline flex items-center gap-1 bg-[#3B1218]/90 px-2.5 py-1 rounded-lg border border-[#BB8632]/50 cursor-pointer"
               >
-                ← エントランスへ
+                ← お部屋へ
               </a>
             </div>
 
@@ -1021,14 +1021,14 @@ export default function TimerPage() {
             <div className="w-full mb-2 flex justify-between items-center gap-2">
               <div className="flex items-center gap-1.5">
                 <a href="/" onClick={handleNavigateHome} className="text-[11px] text-[#BB8632] hover:underline flex items-center gap-1 bg-[#561B24]/80 px-2.5 py-1 rounded-lg border border-[#BB8632]/50 cursor-pointer">
-                  ← エントランスへ
+                  ← お部屋へ
                 </a>
                 <button
                   type="button"
-                  onClick={() => setEntryChoice('pending')}
+                  onClick={() => setEntryChoice(entryChoice === 'library' ? 'standard' : 'library')}
                   className="text-[11px] text-[#F3ECD8]/85 hover:text-[#BB8632] flex items-center gap-1 bg-[#561B24]/80 px-2.5 py-1 rounded-lg border border-[#BB8632]/40 cursor-pointer"
                 >
-                  入室選択へ
+                  {entryChoice === 'library' ? 'タイマーへ' : '第一図書館へ'}
                 </button>
               </div>
               <button onClick={() => setIsScheduleModalOpen(true)} type="button" className="text-[11px] text-[#F3ECD8] font-bold hover:brightness-110 flex items-center gap-1 bg-[#A46D37]/90 px-2.5 py-1 rounded-lg border border-[#BB8632] shadow-lg cursor-pointer">
@@ -1077,7 +1077,7 @@ export default function TimerPage() {
                 </button>
               </div>
 
-              <div className="border-t pt-3 mb-3" style={{ borderColor: 'rgba(187, 134, 50, 0.3)' }}>
+              <div className="border-t pt-3" style={{ borderColor: 'rgba(187, 134, 50, 0.3)' }}>
                 <p className="text-[11px] mb-1.5 text-left tracking-wider opacity-70">モード選択</p>
                 <button
                   onClick={() => setCurrentMode('pomodoro25')}
@@ -1154,17 +1154,6 @@ export default function TimerPage() {
                     </div>
                   </div>
                 </div>
-              </div>
-
-              <div className="w-full rounded-xl p-2.5 shadow-inner backdrop-blur-md flex flex-col gap-1.5 border-t pt-2.5" style={{ borderColor: 'rgba(187, 134, 50, 0.3)' }}>
-                <span className="text-[11px] text-[#F3ECD8]/85 tracking-wider text-left">BGM</span>
-                <select
-                  value={selectedBgm}
-                  onChange={(e) => setSelectedBgm(e.target.value)}
-                  className="text-xs rounded-lg px-2 py-1 outline-none cursor-pointer bg-[#3B1218] text-[#F3ECD8] border border-[#BB8632]"
-                >
-                  {BGM_LIST.map((b) => <option key={b.id} value={b.file}>{b.name}</option>)}
-                </select>
               </div>
             </div>
           </div>
