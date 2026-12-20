@@ -19,14 +19,14 @@ const POMODORO_CONFIG: ModeConfig = {
 };
 
 const BGM_LIST = [
-  { id: 'cafejazz', name: 'Ⅰ. カフェジャズ', file: '/cafe-jazz.m4a' },
-  { id: 'nyarupaka', name: 'Ⅱ. 深い夜に浮かぶLoop', file: '/nyarupaka.wav' },
-  { id: 'yukidoke', name: 'Ⅲ. 雪解けの頃', file: '/yukidoke.mp4' },
+  { id: 'yukidoke', name: 'Ⅰ. 雪解けの頃', file: '/yukidoke.mp4' },
+  { id: 'cafejazz', name: 'Ⅱ. カフェジャズ', file: '/cafe-jazz.m4a' },
+  { id: 'nyarupaka', name: 'Ⅲ. 深い夜に浮かぶLoop', file: '/nyarupaka.wav' },
   { id: 'departure', name: 'Ⅳ. Departure', file: '/Departure_7651.mp3' },
 ];
 
 const ACTIVITY_LIST = ['勉強', '仕事', '作業', '読書'];
-const WORK_MINUTE_OPTIONS = Array.from({ length: 180 }, (_, i) => i + 1); // 1〜180分
+const WORK_MINUTE_OPTIONS = Array.from({ length: 181 }, (_, i) => i); // 0〜180分
 const ITEM_HEIGHT = 32; // ピッカー1行の高さ(px)
 const FIRST_LIBRARY_BG = '/first-library.jpg';
 
@@ -40,7 +40,8 @@ export default function TimerPage() {
   const router = useRouter();
   const [entryChoice, setEntryChoice] = useState<EntryChoice>('pending');
   const [currentMode, setCurrentMode] = useState<TimerMode>('pomodoro25');
-  const [customWorkMinutes, setCustomWorkMinutes] = useState<number>(45);
+  const [customWorkMinutes, setCustomWorkMinutes] = useState<number>(0);
+  const [lastWorkMinutes, setLastWorkMinutes] = useState<number>(0);
 
   const [isBreak, setIsBreak] = useState<boolean>(false);
   const [timeLeft, setTimeLeft] = useState<number>(POMODORO_CONFIG.workSeconds);
@@ -116,7 +117,7 @@ export default function TimerPage() {
   };
 
   const getActiveWorkSeconds = (mode = currentMode, workMin = customWorkMinutes) => {
-    if (mode === 'custom') return Math.max(1, workMin) * 60;
+    if (mode === 'custom') return Math.max(0, workMin) * 60;
     return POMODORO_CONFIG.workSeconds;
   };
 
@@ -139,17 +140,25 @@ export default function TimerPage() {
     return isRunning ? '/window-forest.jpg' : '/485142.jpg';
   };
 
+  const switchEntryChoiceWithFade = (nextChoice: EntryChoice) => {
+    setIsFadingToBlack(true);
+    setTimeout(() => {
+      setEntryChoice(nextChoice);
+      setIsFadingToBlack(false);
+    }, 320);
+  };
+
   const applyAudioSettings = useCallback((audio: HTMLAudioElement, vol: number, muted: boolean) => {
     const clampedVol = Math.min(1, Math.max(0, vol));
     audio.volume = clampedVol;
     audio.muted = muted || clampedVol === 0;
   }, []);
 
-  // 指定した分（1〜180）をピッカー中央へスクロールする
+  // 指定した分（0〜180）をピッカー中央へスクロールする
   const scrollToMinute = useCallback((minute: number, smooth = true) => {
     const el = pickerRef.current;
     if (!el) return;
-    const index = Math.max(0, Math.min(WORK_MINUTE_OPTIONS.length - 1, minute - 1));
+    const index = Math.max(0, Math.min(WORK_MINUTE_OPTIONS.length - 1, minute));
     isProgrammaticScrollRef.current = true;
     el.scrollTo({
       top: index * ITEM_HEIGHT,
@@ -367,14 +376,19 @@ export default function TimerPage() {
       const breakSec = getActiveBreakSeconds(currentMode);
       if (isBreak) {
         setIsBreak(false);
-        setTimeLeft(getActiveWorkSeconds(currentMode, customWorkMinutes));
+        const restoredMin = currentMode === 'custom' ? lastWorkMinutes : 25;
+        if (currentMode === 'custom') setCustomWorkMinutes(restoredMin);
+        setTimeLeft(getActiveWorkSeconds(currentMode, restoredMin));
       } else if (breakSec !== null && breakSec > 0) {
         setIsBreak(true);
         setTimeLeft(breakSec);
+      } else if (currentMode === 'custom') {
+        setCustomWorkMinutes(lastWorkMinutes);
+        setTimeLeft(getActiveWorkSeconds('custom', lastWorkMinutes));
       }
     }
     return () => clearInterval(timer);
-  }, [isRunning, timeLeft, isBreak, currentMode, customWorkMinutes, selectedActivity]);
+  }, [isRunning, timeLeft, isBreak, currentMode, customWorkMinutes, lastWorkMinutes, selectedActivity]);
 
   const formatTime = (seconds: number) => `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
 
@@ -387,6 +401,9 @@ export default function TimerPage() {
   const ringGlowFilter = 'drop-shadow(0 0 10px rgba(234, 179, 8, 0.85))';
 
   const toggleTimer = () => {
+    if (!isRunning && !isBreak && currentMode === 'custom') {
+      setLastWorkMinutes(customWorkMinutes);
+    }
     setIsFadingToBlack(true);
     setTimeout(() => {
       setIsRunning((prev) => !prev);
@@ -398,6 +415,10 @@ export default function TimerPage() {
   };
 
   const handleReset = () => {
+    const nextWorkMinutes = currentMode === 'custom' && !isBreak ? customWorkMinutes : lastWorkMinutes;
+    if (currentMode === 'custom' && !isBreak) {
+      setLastWorkMinutes(customWorkMinutes);
+    }
     setIsFadingToBlack(true);
     setTimeout(() => {
       setIsRunning(false);
@@ -407,7 +428,10 @@ export default function TimerPage() {
       setIsBgmDrawerOpen(false);
       setIsVolumeSliderOpen(false);
       setIsActivityMenuOpen(false);
-      setTimeLeft(getActiveWorkSeconds(currentMode, customWorkMinutes));
+      if (currentMode === 'custom') {
+        setCustomWorkMinutes(nextWorkMinutes);
+      }
+      setTimeLeft(getActiveWorkSeconds(currentMode, nextWorkMinutes));
       setIsFadingToBlack(false);
       if (audioRef.current) {
         audioRef.current.pause();
@@ -732,7 +756,7 @@ export default function TimerPage() {
           }`}
         />
 
-        <div className={`fixed inset-0 bg-black z-50 pointer-events-none transition-opacity duration-400 ease-in-out ${isFadingToBlack ? 'opacity-100' : 'opacity-0'}`} />
+        <div className={`fixed inset-0 bg-black z-50 pointer-events-none transition-opacity duration-350 ease-in-out ${isFadingToBlack ? 'opacity-100' : 'opacity-0'}`} />
         <div className={`fixed inset-0 bg-black z-50 pointer-events-none transition-opacity duration-400 ${isTransitioning ? 'opacity-100' : 'opacity-0'}`} />
 
         {entryChoice === 'pending' ? (
@@ -753,7 +777,7 @@ export default function TimerPage() {
             <div className="flex justify-center gap-3">
               <button
                 type="button"
-                onClick={() => setEntryChoice('library')}
+                onClick={() => switchEntryChoiceWithFade('library')}
                 className="gothic-btn px-6 py-2 rounded-xl text-sm font-bold tracking-wider cursor-pointer"
                 style={{ background: 'linear-gradient(180deg, #A46D37 0%, #8A5A2D 100%)', color: '#F3ECD8', border: '1px solid #BB8632' }}
               >
@@ -761,7 +785,7 @@ export default function TimerPage() {
               </button>
               <button
                 type="button"
-                onClick={() => setEntryChoice('standard')}
+                onClick={() => switchEntryChoiceWithFade('standard')}
                 className="gothic-btn px-6 py-2 rounded-xl text-sm font-bold tracking-wider cursor-pointer"
                 style={{ background: 'linear-gradient(180deg, #3B1218 0%, #2A0C11 100%)', color: '#F3ECD8', border: '1px solid rgba(187, 134, 50, 0.5)' }}
               >
@@ -777,7 +801,7 @@ export default function TimerPage() {
               <button
                 type="button"
                 onClick={() => setIsScheduleModalOpen(true)}
-                title="作業記録手帳"
+                title="作業記録"
                 className="w-10 h-10 rounded-full bg-black/45 hover:bg-black/65 border border-white/25 backdrop-blur-md flex items-center justify-center text-base text-[#F3ECD8] cursor-pointer shadow-lg"
               >
                 ☰
@@ -1009,7 +1033,7 @@ export default function TimerPage() {
                   className="px-3.5 py-1.5 rounded-xl bg-black/40 hover:bg-black/60 border border-white/20 backdrop-blur-md flex items-center gap-2 text-xs cursor-pointer"
                 >
                   <span className="max-w-[150px] truncate">
-                    {BGM_LIST.find((b) => b.file === selectedBgm)?.name || 'Ⅰ. カフェジャズ'}
+                    {BGM_LIST.find((b) => b.file === selectedBgm)?.name || 'Ⅰ. 雪解けの頃'}
                   </span>
                   <span className="text-[10px] text-[#BB8632]">{isAudioOff ? 'OFF' : 'ON'}</span>
                 </button>
@@ -1025,14 +1049,14 @@ export default function TimerPage() {
                 </a>
                 <button
                   type="button"
-                  onClick={() => setEntryChoice(entryChoice === 'library' ? 'standard' : 'library')}
+                  onClick={() => switchEntryChoiceWithFade(entryChoice === 'library' ? 'standard' : 'library')}
                   className="text-[11px] text-[#F3ECD8]/85 hover:text-[#BB8632] flex items-center gap-1 bg-[#561B24]/80 px-2.5 py-1 rounded-lg border border-[#BB8632]/40 cursor-pointer"
                 >
                   {entryChoice === 'library' ? 'タイマーへ' : '第一図書館へ'}
                 </button>
               </div>
               <button onClick={() => setIsScheduleModalOpen(true)} type="button" className="text-[11px] text-[#F3ECD8] font-bold hover:brightness-110 flex items-center gap-1 bg-[#A46D37]/90 px-2.5 py-1 rounded-lg border border-[#BB8632] shadow-lg cursor-pointer">
-                📋 作業記録手帳 (過去ログ)
+                作業記録
               </button>
             </div>
 
@@ -1181,15 +1205,15 @@ export default function TimerPage() {
 
               <div className="mb-4 bg-[#3B1218] p-3 rounded-xl border border-[#BB8632]/60 flex flex-col sm:flex-row justify-between items-center gap-3">
                 <div>
-                  <p className="text-xs font-bold text-[#BB8632] mb-0.5">💾 データのバックアップと復元</p>
+                  <p className="text-xs font-bold text-[#BB8632] mb-0.5">データのバックアップと復元</p>
                   <p className="text-[10px] text-[#F3ECD8]/70">機種変更やアイコン再登録に備え、データをファイルとして保存できます。</p>
                 </div>
                 <div className="flex items-center gap-2">
                   <button onClick={handleExportData} type="button" className="px-3 py-1.5 bg-[#BB8632] text-[#1A070B] font-bold text-xs rounded hover:brightness-110 transition cursor-pointer">
-                    📥 データを保存
+                    データを保存
                   </button>
                   <label className="px-3 py-1.5 bg-[#2B0C12] text-[#BB8632] border border-[#BB8632] font-bold text-xs rounded hover:bg-[#BB8632] hover:text-[#1A070B] transition cursor-pointer">
-                    📤 データを復元
+                    データを復元
                     <input type="file" accept=".json" onChange={handleImportData} className="hidden" />
                   </label>
                 </div>
@@ -1201,19 +1225,19 @@ export default function TimerPage() {
                 </p>
               </div>
 
-              {/* ➕ 他アプリスクショ貼付＆手入力で集中時間を加算 */}
+              {/* 他アプリスクショ貼付＆手入力で集中時間を加算 */}
               <div
                 onPaste={handlePasteScreenshot}
                 className="mb-4 bg-[#3B1218] p-3.5 rounded-xl border border-[#BB8632]/60 space-y-3"
               >
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-                  <p className="text-xs font-bold text-[#BB8632]">⏱️ 集中時間の加算（手入力 / 他アプリスクショ貼付）</p>
+                  <p className="text-xs font-bold text-[#BB8632]">集中時間の加算（手入力 / 他アプリスクショ貼付）</p>
                   <span className="text-[10px] text-[#F3ECD8]/70">枠内をタップして Ctrl+V でスクショ貼り付け、または画像選択</span>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
                   <label className="px-3 py-1.5 bg-[#2B0C12] text-[#BB8632] border border-[#BB8632]/60 font-bold text-xs rounded hover:bg-[#BB8632] hover:text-[#1A070B] transition cursor-pointer">
-                    🖼️ スクショ画像を選ぶ
+                    スクショ画像を選ぶ
                     <input
                       type="file"
                       accept="image/*"
@@ -1319,7 +1343,7 @@ export default function TimerPage() {
                 <div className="lg:col-span-6 bg-[#23090E] p-3.5 rounded-xl border border-[#BB8632]/30 flex flex-col justify-between">
                   <div>
                     <div className="flex items-center justify-between border-b border-[#BB8632]/40 pb-2 mb-3">
-                      <span className="text-xs font-bold text-[#BB8632] tracking-wider">✏️ To do list</span>
+                      <span className="text-xs font-bold text-[#BB8632] tracking-wider">To do list</span>
                       <span className="text-[10px] text-[#F3ECD8]/60">{viewDateStr}</span>
                     </div>
 
@@ -1346,7 +1370,7 @@ export default function TimerPage() {
                   </div>
 
                   <div className="bg-[#3B1218] p-3 rounded-xl border border-[#BB8632]/40">
-                    <p className="text-xs font-bold text-[#BB8632] mb-1.5">⏱️ {viewDateStr} の総集中時間</p>
+                    <p className="text-xs font-bold text-[#BB8632] mb-1.5">{viewDateStr} の総集中時間</p>
                     <div className="flex flex-wrap gap-2">
                       {Object.entries(allActivitySeconds[viewDateStr] || {}).filter(([_, s]) => (Number(s) || 0) > 0).length > 0 ? (
                         Object.entries(allActivitySeconds[viewDateStr] || {}).map(([act, s]) => {
@@ -1368,7 +1392,7 @@ export default function TimerPage() {
 
                 <div className="lg:col-span-6 bg-[#23090E] p-3.5 rounded-xl border border-[#BB8632]/30 max-h-[340px] overflow-y-auto">
                   <div className="border-b border-[#BB8632]/40 pb-2 mb-3 sticky top-0 bg-[#23090E] z-10 flex justify-between items-center">
-                    <span className="text-xs font-bold text-[#BB8632] tracking-wider">🕒 Time schedule</span>
+                    <span className="text-xs font-bold text-[#BB8632] tracking-wider">Time schedule</span>
                     <span className="text-[10px] text-[#F3ECD8]/60">{viewDateStr}</span>
                   </div>
 
