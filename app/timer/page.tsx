@@ -564,7 +564,11 @@ export default function TimerPage() {
 
   // 日 / 週 / 月 積み上げ棒グラフデータ集計
   const chartData = useMemo(() => {
-    const baseDate = viewDateStr ? parseDateKey(viewDateStr) : new Date();
+    if (!isMounted || !viewDateStr) {
+      return { bars: [] as ChartBarItem[], rangeLabel: '', maxSec: 1800, totalRangeSec: 0 };
+    }
+
+    const baseDate = parseDateKey(viewDateStr);
     const bars: ChartBarItem[] = [];
     let rangeLabel = '';
 
@@ -609,7 +613,6 @@ export default function TimerPage() {
       const startMonday = new Date(currentMonday);
       startMonday.setDate(currentMonday.getDate() - 6 * 7);
 
-      const mergedMap = new Map<string, number>();
       for (let w = 0; w < 7; w++) {
         const weekStart = new Date(startMonday);
         weekStart.setDate(startMonday.getDate() + w * 7);
@@ -631,7 +634,6 @@ export default function TimerPage() {
           seconds,
           color: ACTIVITY_COLORS[activity] || ACTIVITY_COLORS.その他,
         }));
-        mergedMap.set(formatDateKey(weekStart), weekTotalSec);
 
         bars.push({
           key: formatDateKey(weekStart),
@@ -691,7 +693,7 @@ export default function TimerPage() {
     const totalRangeSec = bars.reduce((sum, b) => sum + b.totalSeconds, 0);
 
     return { bars, rangeLabel, maxSec, totalRangeSec };
-  }, [allActivitySeconds, chartSpan, chartOffset, chartActivityFilter, viewDateStr]);
+  }, [isMounted, allActivitySeconds, chartSpan, chartOffset, chartActivityFilter, viewDateStr]);
 
   const handleExportData = () => {
     try {
@@ -1543,14 +1545,13 @@ export default function TimerPage() {
                   </div>
                 </div>
 
-                {/* 📊 日・週・月 積み上げ棒グラフ */}
+                {/* 日・週・月 積み上げ棒グラフ */}
                 <div className="lg:col-span-7 bg-[#23090E] p-3.5 rounded-xl border border-[#BB8632]/30 flex flex-col gap-3">
                   <div className="flex items-center justify-between border-b border-[#BB8632]/40 pb-2">
                     <span className="text-xs font-bold text-[#BB8632] tracking-wider">学習推移（積み上げ棒グラフ）</span>
                     <span className="text-[11px] text-[#F3ECD8]/80 font-bold">合計：{formatHoursMinutes(chartData.totalRangeSec)}</span>
                   </div>
 
-                  {/* 日 / 週 / 月 セグメント切替 */}
                   <div className="grid grid-cols-3 rounded-lg overflow-hidden border border-[#BB8632]/60 bg-[#3B1218]">
                     {(
                       [
@@ -1577,7 +1578,6 @@ export default function TimerPage() {
                     ))}
                   </div>
 
-                  {/* 期間移動 & 内容フィルター */}
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5 text-xs">
                       <button
@@ -1611,7 +1611,6 @@ export default function TimerPage() {
                     </select>
                   </div>
 
-                  {/* 棒グラフ本体 */}
                   <div className="rounded-xl bg-[#FBF8F1] text-[#2A1B18] p-3 border border-[#BB8632]/60">
                     <div className="h-52 flex items-end gap-2 sm:gap-3 pt-6 pb-2 px-1 border-b border-[#2A1B18]/15 relative">
                       {chartData.bars.map((bar) => {
@@ -1653,7 +1652,6 @@ export default function TimerPage() {
                       })}
                     </div>
 
-                    {/* X軸ラベル */}
                     <div className="flex gap-2 sm:gap-3 pt-1.5 px-1">
                       {chartData.bars.map((bar) => (
                         <div key={bar.key} className="flex-1 text-center min-w-0 leading-tight">
@@ -1665,7 +1663,6 @@ export default function TimerPage() {
                       ))}
                     </div>
 
-                    {/* 凡例 */}
                     <div className="flex flex-wrap items-center justify-center gap-3 mt-3 pt-2 border-t border-[#2A1B18]/10 text-[10px] text-[#4A3B32]">
                       {ACTIVITY_LIST.map((act) => (
                         <span key={act} className="flex items-center gap-1 font-semibold">
