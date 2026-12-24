@@ -1,10 +1,11 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 
 type TimerMode = 'pomodoro25' | 'custom';
 type EntryChoice = 'pending' | 'library' | 'standard';
+type ChartSpan = 'day' | 'week' | 'month';
 
 interface ModeConfig {
   name: string;
@@ -26,6 +27,14 @@ const BGM_LIST = [
 ];
 
 const ACTIVITY_LIST = ['勉強', '仕事', '作業', '読書'];
+const ACTIVITY_COLORS: Record<string, string> = {
+  勉強: '#97B836',
+  仕事: '#E09F1F',
+  作業: '#2B6CB0',
+  読書: '#B83227',
+  その他: '#38B2AC',
+};
+
 const WORK_MINUTE_OPTIONS = Array.from({ length: 181 }, (_, i) => i); // 0〜180分
 const ITEM_HEIGHT = 32; // ピッカー1行の高さ(px)
 const FIRST_LIBRARY_BG = '/first-library.jpg';
@@ -34,6 +43,34 @@ interface TodoItem {
   category: string;
   content: string;
   ok: boolean;
+}
+
+interface ChartBarItem {
+  key: string;
+  topLabel: string;
+  bottomLabel: string;
+  subLabel?: string;
+  totalSeconds: number;
+  segments: { activity: string; seconds: number; color: string }[];
+}
+
+function formatDateKey(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function parseDateKey(dateStr: string): Date {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  return new Date(y || 2026, (m || 1) - 1, d || 1);
+}
+
+function formatHoursMinutes(totalSeconds: number): string {
+  const totalMinutes = Math.round(totalSeconds / 60);
+  if (totalMinutes <= 0) return totalSeconds > 0 ? `${totalSeconds}秒` : '0分';
+  const h = Math.floor(totalMinutes / 60);
+  const m = totalMinutes % 60;
+  if (h === 0) return `${m}分`;
+  if (m === 0) return `${h}時間`;
+  return `${h}時間${m}分`;
 }
 
 export default function TimerPage() {
@@ -66,6 +103,11 @@ export default function TimerPage() {
 
   const [selectedBgm, setSelectedBgm] = useState<string>(BGM_LIST[0].file);
   const [isScheduleModalOpen, setIsScheduleModalOpen] = useState<boolean>(false);
+
+  // 作業記録グラフ用ステート
+  const [chartSpan, setChartSpan] = useState<ChartSpan>('week');
+  const [chartOffset, setChartOffset] = useState<number>(0);
+  const [chartActivityFilter, setChartActivityFilter] = useState<string>('ALL');
 
   const [viewDateStr, setViewDateStr] = useState<string>('');
 
@@ -111,10 +153,7 @@ export default function TimerPage() {
   const slideTrackRef = useRef<HTMLDivElement | null>(null);
   const isSlidingRef = useRef<boolean>(false);
 
-  const getTodayStr = () => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  };
+  const getTodayStr = () => formatDateKey(new Date());
 
   const getActiveWorkSeconds = (mode = currentMode, workMin = customWorkMinutes) => {
     if (mode === 'custom') return Math.max(0, workMin) * 60;
@@ -154,7 +193,6 @@ export default function TimerPage() {
     audio.muted = muted || clampedVol === 0;
   }, []);
 
-  // 指定した分（0〜180）をピッカー中央へスクロールする
   const scrollToMinute = useCallback((minute: number, smooth = true) => {
     const el = pickerRef.current;
     if (!el) return;
@@ -169,7 +207,6 @@ export default function TimerPage() {
     }, smooth ? 300 : 50);
   }, []);
 
-  // スクロール位置から中央にある分を計算して選択状態にする
   const handlePickerScroll = () => {
     const el = pickerRef.current;
     if (!el || isProgrammaticScrollRef.current) return;
@@ -286,14 +323,12 @@ export default function TimerPage() {
     };
   }, [isRunning]);
 
-  // 音量・ミュートのみを同期（再生位置はリセットしない）
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
     applyAudioSettings(audio, volume, isMuted);
   }, [volume, isMuted, applyAudioSettings]);
 
-  // 再生開始/停止・曲変更時の制御
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
@@ -440,7 +475,6 @@ export default function TimerPage() {
     }, 350);
   };
 
-  // 中央HUDのドラッグ移動
   const handleHudPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     e.currentTarget.setPointerCapture(e.pointerId);
     dragStateRef.current = {
@@ -468,7 +502,6 @@ export default function TimerPage() {
     try { e.currentTarget.releasePointerCapture(e.pointerId); } catch {}
   };
 
-  // 下部「スライドしてセッション終了」（約2/3幅・左丸ノブあり・矢印なし）
   const updateSlideFromClientX = (clientX: number) => {
     const track = slideTrackRef.current;
     if (!track) return;
@@ -518,15 +551,147 @@ export default function TimerPage() {
 
   const handleShiftDate = (daysOffset: number) => {
     if (!viewDateStr) return;
-    const parts = viewDateStr.split('-').map(Number);
-    const d = new Date(parts[0], parts[1] - 1, parts[2]);
+    const d = parseDateKey(viewDateStr);
     d.setDate(d.getDate() + daysOffset);
-    setViewDateStr(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
+    setViewDateStr(formatDateKey(d));
+    setChartOffset(0);
   };
 
   const handleResetToToday = () => {
     setViewDateStr(getTodayStr());
+    setChartOffset(0);
   };
+
+  // 日 / 週 / 月 積み上げ棒グラフデータ集計
+  const chartData = useMemo(() => {
+    const baseDate = viewDateStr ? parseDateKey(viewDateStr) : new Date();
+    const bars: ChartBarItem[] = [];
+    let rangeLabel = '';
+
+    const getDayBucket = (dateKey: string) => {
+      const raw = allActivitySeconds[dateKey] || {};
+      const entries = Object.entries(raw)
+        .map(([activity, val]) => ({ activity, seconds: Number(val) || 0 }))
+        .filter((item) => item.seconds > 0 && (chartActivityFilter === 'ALL' || item.activity === chartActivityFilter));
+      const totalSeconds = entries.reduce((sum, item) => sum + item.seconds, 0);
+      const segments = entries.map((item) => ({
+        activity: item.activity,
+        seconds: item.seconds,
+        color: ACTIVITY_COLORS[item.activity] || ACTIVITY_COLORS.その他,
+      }));
+      return { totalSeconds, segments };
+    };
+
+    if (chartSpan === 'day') {
+      const end = new Date(baseDate);
+      end.setDate(end.getDate() + chartOffset * 7);
+      const start = new Date(end);
+      start.setDate(end.getDate() - 6);
+
+      for (let i = 0; i < 7; i++) {
+        const d = new Date(start);
+        d.setDate(start.getDate() + i);
+        const key = formatDateKey(d);
+        const { totalSeconds, segments } = getDayBucket(key);
+        bars.push({
+          key,
+          topLabel: formatHoursMinutes(totalSeconds),
+          bottomLabel: `${d.getMonth() + 1}/${d.getDate()}`,
+          totalSeconds,
+          segments,
+        });
+      }
+      rangeLabel = `${start.getFullYear()}年${String(start.getMonth() + 1).padStart(2, '0')}月${String(start.getDate()).padStart(2, '0')}日〜${end.getFullYear()}年${String(end.getMonth() + 1).padStart(2, '0')}月${String(end.getDate()).padStart(2, '0')}日`;
+    } else if (chartSpan === 'week') {
+      const currentMonday = new Date(baseDate);
+      const dayOfWeek = (currentMonday.getDay() + 6) % 7; // 月曜=0
+      currentMonday.setDate(currentMonday.getDate() - dayOfWeek + chartOffset * 7 * 7);
+      const startMonday = new Date(currentMonday);
+      startMonday.setDate(currentMonday.getDate() - 6 * 7);
+
+      const mergedMap = new Map<string, number>();
+      for (let w = 0; w < 7; w++) {
+        const weekStart = new Date(startMonday);
+        weekStart.setDate(startMonday.getDate() + w * 7);
+        const weekTotals: Record<string, number> = {};
+        let weekTotalSec = 0;
+
+        for (let dOffset = 0; dOffset < 7; dOffset++) {
+          const d = new Date(weekStart);
+          d.setDate(weekStart.getDate() + dOffset);
+          const { segments } = getDayBucket(formatDateKey(d));
+          for (const seg of segments) {
+            weekTotals[seg.activity] = (weekTotals[seg.activity] || 0) + seg.seconds;
+            weekTotalSec += seg.seconds;
+          }
+        }
+
+        const segments = Object.entries(weekTotals).map(([activity, seconds]) => ({
+          activity,
+          seconds,
+          color: ACTIVITY_COLORS[activity] || ACTIVITY_COLORS.その他,
+        }));
+        mergedMap.set(formatDateKey(weekStart), weekTotalSec);
+
+        bars.push({
+          key: formatDateKey(weekStart),
+          topLabel: formatHoursMinutes(weekTotalSec),
+          bottomLabel: `${weekStart.getMonth() + 1}/${weekStart.getDate()}`,
+          subLabel: '週',
+          totalSeconds: weekTotalSec,
+          segments,
+        });
+      }
+
+      const lastWeekEnd = new Date(currentMonday);
+      lastWeekEnd.setDate(currentMonday.getDate() + 6);
+      rangeLabel = `${startMonday.getFullYear()}年${String(startMonday.getMonth() + 1).padStart(2, '0')}月${String(startMonday.getDate()).padStart(2, '0')}日〜${lastWeekEnd.getFullYear()}年${String(lastWeekEnd.getMonth() + 1).padStart(2, '0')}月${String(lastWeekEnd.getDate()).padStart(2, '0')}日`;
+    } else {
+      const endMonth = new Date(baseDate.getFullYear(), baseDate.getMonth() + chartOffset * 6, 1);
+      const startMonth = new Date(endMonth.getFullYear(), endMonth.getMonth() - 5, 1);
+
+      for (let m = 0; m < 6; m++) {
+        const curMonth = new Date(startMonth.getFullYear(), startMonth.getMonth() + m, 1);
+        const daysInMonth = new Date(curMonth.getFullYear(), curMonth.getMonth() + 1, 0).getDate();
+        const monthTotals: Record<string, number> = {};
+        let monthTotalSec = 0;
+
+        for (let day = 1; day <= daysInMonth; day++) {
+          const d = new Date(curMonth.getFullYear(), curMonth.getMonth(), day);
+          const { segments } = getDayBucket(formatDateKey(d));
+          for (const seg of segments) {
+            monthTotals[seg.activity] = (monthTotals[seg.activity] || 0) + seg.seconds;
+            monthTotalSec += seg.seconds;
+          }
+        }
+
+        const segments = Object.entries(monthTotals).map(([activity, seconds]) => ({
+          activity,
+          seconds,
+          color: ACTIVITY_COLORS[activity] || ACTIVITY_COLORS.その他,
+        }));
+
+        bars.push({
+          key: `${curMonth.getFullYear()}-${curMonth.getMonth() + 1}`,
+          topLabel: formatHoursMinutes(monthTotalSec),
+          bottomLabel: `${curMonth.getMonth() + 1}月`,
+          totalSeconds: monthTotalSec,
+          segments,
+        });
+      }
+
+      const endMonthLastDay = new Date(endMonth.getFullYear(), endMonth.getMonth() + 1, 0);
+      rangeLabel = `${startMonth.getFullYear()}年${String(startMonth.getMonth() + 1).padStart(2, '0')}月01日〜${endMonthLastDay.getFullYear()}年${String(endMonthLastDay.getMonth() + 1).padStart(2, '0')}月${String(endMonthLastDay.getDate()).padStart(2, '0')}日`;
+    }
+
+    const maxSec = Math.max(
+      chartSpan === 'month' ? 60 * 60 : 30 * 60,
+      ...bars.map((b) => b.totalSeconds)
+    );
+    const totalRangeSec = bars.reduce((sum, b) => sum + b.totalSeconds, 0);
+
+    return { bars, rangeLabel, maxSec, totalRangeSec };
+  }, [allActivitySeconds, chartSpan, chartOffset, chartActivityFilter, viewDateStr]);
 
   const handleExportData = () => {
     try {
@@ -582,7 +747,6 @@ export default function TimerPage() {
     reader.readAsText(file);
   };
 
-  // スクリーンショット画像ファイルを読み込む
   const handleScreenshotFile = (file?: File) => {
     if (!file || !file.type.startsWith('image/')) return;
     setScreenshotName(file.name || 'screenshot.png');
@@ -595,7 +759,6 @@ export default function TimerPage() {
     reader.readAsDataURL(file);
   };
 
-  // クリップボード（Ctrl+V / ペースト）からスクリーンショットを貼り付ける
   const handlePasteScreenshot = (e: React.ClipboardEvent<HTMLDivElement>) => {
     const items = e.clipboardData?.items;
     if (!items) return;
@@ -611,7 +774,6 @@ export default function TimerPage() {
     }
   };
 
-  // 手入力／スクショ確認後の時間を対象日（viewDateStr）に加算する
   const handleAddManualTime = (e: React.FormEvent) => {
     e.preventDefault();
     if (!viewDateStr) return;
@@ -715,7 +877,6 @@ export default function TimerPage() {
         .gothic-btn:hover { filter: brightness(1.15); transform: translateY(-1px); }
         .gothic-btn:active { transform: translateY(1px); }
 
-        /* アラーム風ドラムスクロール */
         .alarm-drum-scroll {
           scroll-snap-type: y mandatory;
           scrollbar-width: none;
@@ -794,9 +955,7 @@ export default function TimerPage() {
             </div>
           </div>
         ) : isRunning ? (
-          /* 📱 添付画像風のタイマー中オーバーレイ構造 */
           <div className="fixed inset-0 z-20 flex flex-col justify-between p-4 sm:p-6 select-none overflow-hidden">
-            {/* 上部バー：左上メニュー、右上操作ピル */}
             <div className="flex items-start justify-between gap-3">
               <button
                 type="button"
@@ -888,7 +1047,6 @@ export default function TimerPage() {
               </div>
             </div>
 
-            {/* 中央：円形プログレスリング＆ドラッグ移動HUD */}
             <div className="flex-1 flex items-center justify-center relative">
               {isHudVisible ? (
                 <div
@@ -950,7 +1108,6 @@ export default function TimerPage() {
               )}
             </div>
 
-            {/* 下部：スライド終了バー（左丸ノブあり・矢印なし）＆左右ミニステータス/BGM */}
             <div className="flex flex-col items-center gap-3 w-full max-w-xl mx-auto">
               <div
                 ref={slideTrackRef}
@@ -1060,7 +1217,6 @@ export default function TimerPage() {
               </button>
             </div>
 
-            {/* 本日の日付と本日の集中実績を合体した枠 */}
             <div className="w-full rounded-2xl px-4 py-2.5 mb-3 shadow-2xl backdrop-blur-md flex flex-col gap-1.5 text-center" style={{ backgroundColor: 'rgba(86, 27, 36, 0.9)', border: '1px solid #BB8632' }}>
               <p className="text-sm font-bold tracking-widest">{dateTimeStr || '----年--月--日 (-) --:--:--'}</p>
               <div className="border-t pt-1.5 flex flex-col gap-0.5" style={{ borderColor: 'rgba(187, 134, 50, 0.35)' }}>
@@ -1112,7 +1268,6 @@ export default function TimerPage() {
                   {POMODORO_CONFIG.name}
                 </button>
 
-                {/* 📱 アラーム風ドラムピッカー（数字3個分の縦幅・中央が選択され前後1つずつ薄く表示） */}
                 <div
                   onClick={() => setCurrentMode('custom')}
                   className={`mt-2.5 rounded-2xl p-2.5 text-left transition cursor-pointer ${
@@ -1132,7 +1287,6 @@ export default function TimerPage() {
                     className="relative rounded-xl bg-[#160508] border border-[#BB8632]/40 overflow-hidden select-none"
                     style={{ height: `${ITEM_HEIGHT * 3}px` }}
                   >
-                    {/* 中央の選択インジケーターバー */}
                     <div
                       className="pointer-events-none absolute left-2 right-2 z-10 rounded-lg bg-[#BB8632]/25 border border-[#BB8632]/70"
                       style={{
@@ -1225,7 +1379,6 @@ export default function TimerPage() {
                 </p>
               </div>
 
-              {/* 他アプリスクショ貼付＆手入力で集中時間を加算 */}
               <div
                 onPaste={handlePasteScreenshot}
                 className="mb-4 bg-[#3B1218] p-3.5 rounded-xl border border-[#BB8632]/60 space-y-3"
@@ -1340,7 +1493,7 @@ export default function TimerPage() {
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-                <div className="lg:col-span-6 bg-[#23090E] p-3.5 rounded-xl border border-[#BB8632]/30 flex flex-col justify-between">
+                <div className="lg:col-span-5 bg-[#23090E] p-3.5 rounded-xl border border-[#BB8632]/30 flex flex-col justify-between">
                   <div>
                     <div className="flex items-center justify-between border-b border-[#BB8632]/40 pb-2 mb-3">
                       <span className="text-xs font-bold text-[#BB8632] tracking-wider">To do list</span>
@@ -1348,8 +1501,8 @@ export default function TimerPage() {
                     </div>
 
                     <form onSubmit={handleAddTodo} className="flex gap-1.5 mb-3 items-center">
-                      <input type="text" placeholder="教科" value={newCategory} onChange={(e) => setNewCategory(e.target.value)} className="w-16 sm:w-20 px-2 py-1 rounded bg-[#3B1218] border border-[#BB8632]/40 text-xs text-[#F3ECD8] outline-none" />
-                      <input type="text" placeholder="内容を入力..." value={newContent} onChange={(e) => setNewContent(e.target.value)} className="w-32 sm:w-44 px-2 py-1 rounded bg-[#3B1218] border border-[#BB8632]/40 text-xs text-[#F3ECD8] outline-none" />
+                      <input type="text" placeholder="教科" value={newCategory} onChange={(e) => setNewCategory(e.target.value)} className="w-16 px-2 py-1 rounded bg-[#3B1218] border border-[#BB8632]/40 text-xs text-[#F3ECD8] outline-none" />
+                      <input type="text" placeholder="内容を入力..." value={newContent} onChange={(e) => setNewContent(e.target.value)} className="flex-1 min-w-0 px-2 py-1 rounded bg-[#3B1218] border border-[#BB8632]/40 text-xs text-[#F3ECD8] outline-none" />
                       <button type="submit" className="px-2.5 py-1 bg-[#BB8632] text-[#1A070B] font-bold text-xs rounded hover:bg-[#D49E4B] transition cursor-pointer shrink-0">追加</button>
                     </form>
 
@@ -1390,40 +1543,140 @@ export default function TimerPage() {
                   </div>
                 </div>
 
-                <div className="lg:col-span-6 bg-[#23090E] p-3.5 rounded-xl border border-[#BB8632]/30 max-h-[340px] overflow-y-auto">
-                  <div className="border-b border-[#BB8632]/40 pb-2 mb-3 sticky top-0 bg-[#23090E] z-10 flex justify-between items-center">
-                    <span className="text-xs font-bold text-[#BB8632] tracking-wider">Time schedule</span>
-                    <span className="text-[10px] text-[#F3ECD8]/60">{viewDateStr}</span>
+                {/* 📊 日・週・月 積み上げ棒グラフ */}
+                <div className="lg:col-span-7 bg-[#23090E] p-3.5 rounded-xl border border-[#BB8632]/30 flex flex-col gap-3">
+                  <div className="flex items-center justify-between border-b border-[#BB8632]/40 pb-2">
+                    <span className="text-xs font-bold text-[#BB8632] tracking-wider">学習推移（積み上げ棒グラフ）</span>
+                    <span className="text-[11px] text-[#F3ECD8]/80 font-bold">合計：{formatHoursMinutes(chartData.totalRangeSec)}</span>
                   </div>
 
-                  <div className="space-y-1.5">
-                    {hours.map((h) => {
-                      const dayLogs = allActivityLogs[viewDateStr] || {};
-                      const hLog = dayLogs[h] || {};
-                      const entries = Object.entries(hLog).filter(([_, s]) => Number(s) > 0);
+                  {/* 日 / 週 / 月 セグメント切替 */}
+                  <div className="grid grid-cols-3 rounded-lg overflow-hidden border border-[#BB8632]/60 bg-[#3B1218]">
+                    {(
+                      [
+                        { id: 'day', label: '日' },
+                        { id: 'week', label: '週' },
+                        { id: 'month', label: '月' },
+                      ] as { id: ChartSpan; label: string }[]
+                    ).map((tab) => (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => {
+                          setChartSpan(tab.id);
+                          setChartOffset(0);
+                        }}
+                        className={`py-1.5 text-xs font-bold transition cursor-pointer ${
+                          chartSpan === tab.id
+                            ? 'bg-[#BB8632] text-[#1A070B]'
+                            : 'text-[#F3ECD8]/85 hover:bg-white/10'
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    ))}
+                  </div>
 
-                      return (
-                        <div key={h} className="flex items-center text-xs py-1.5 border-b border-[#BB8632]/10">
-                          <span className="w-12 sm:w-14 font-mono text-[#BB8632] font-bold shrink-0">{h}</span>
-                          <div className="flex-1 min-h-[26px] bg-[#3B1218]/40 px-2.5 py-1 rounded border border-[#BB8632]/20 flex items-center flex-wrap gap-1.5">
-                            {entries.length > 0 ? (
-                              entries.map(([act, s]) => {
-                                const totalSec = Number(s) || 0;
-                                const m = Math.floor(totalSec / 60);
-                                const sec = totalSec % 60;
+                  {/* 期間移動 & 内容フィルター */}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 text-xs">
+                      <button
+                        type="button"
+                        onClick={() => setChartOffset((o) => o - 1)}
+                        className="px-2 py-1 rounded bg-[#3B1218] border border-[#BB8632]/40 text-[#BB8632] hover:bg-[#BB8632] hover:text-[#1A070B] cursor-pointer"
+                      >
+                        ‹
+                      </button>
+                      <span className="text-[11px] text-[#F3ECD8] font-semibold">
+                        {chartData.rangeLabel}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setChartOffset((o) => o + 1)}
+                        className="px-2 py-1 rounded bg-[#3B1218] border border-[#BB8632]/40 text-[#BB8632] hover:bg-[#BB8632] hover:text-[#1A070B] cursor-pointer"
+                      >
+                        ›
+                      </button>
+                    </div>
+
+                    <select
+                      value={chartActivityFilter}
+                      onChange={(e) => setChartActivityFilter(e.target.value)}
+                      className="px-2.5 py-1 rounded bg-[#3B1218] border border-[#BB8632]/50 text-xs text-[#F3ECD8] outline-none cursor-pointer"
+                    >
+                      <option value="ALL">すべての内容</option>
+                      {ACTIVITY_LIST.map((act) => (
+                        <option key={act} value={act}>{act}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* 棒グラフ本体 */}
+                  <div className="rounded-xl bg-[#FBF8F1] text-[#2A1B18] p-3 border border-[#BB8632]/60">
+                    <div className="h-52 flex items-end gap-2 sm:gap-3 pt-6 pb-2 px-1 border-b border-[#2A1B18]/15 relative">
+                      {chartData.bars.map((bar) => {
+                        const heightPct = bar.totalSeconds > 0
+                          ? Math.max(6, (bar.totalSeconds / chartData.maxSec) * 100)
+                          : 0;
+
+                        return (
+                          <div
+                            key={bar.key}
+                            className="flex-1 h-full flex flex-col items-center justify-end min-w-0 group relative"
+                            title={`${bar.bottomLabel}${bar.subLabel || ''}: ${bar.topLabel}`}
+                          >
+                            <span className="text-[9px] sm:text-[10px] font-bold text-[#4A3B32] leading-tight text-center mb-1 whitespace-nowrap">
+                              {bar.totalSeconds > 0 ? bar.topLabel : ''}
+                            </span>
+
+                            <div
+                              className="w-full max-w-[38px] rounded-t-sm overflow-hidden flex flex-col-reverse transition-all duration-300"
+                              style={{ height: `${heightPct}%` }}
+                            >
+                              {bar.segments.map((seg) => {
+                                const segPct = bar.totalSeconds > 0
+                                  ? (seg.seconds / bar.totalSeconds) * 100
+                                  : 0;
                                 return (
-                                  <span key={act} className="bg-[#BB8632] text-[#1A070B] px-2 py-0.5 rounded text-[11px] font-bold">
-                                    {act} {m}分({sec}秒)
-                                  </span>
+                                  <div
+                                    key={seg.activity}
+                                    style={{
+                                      height: `${segPct}%`,
+                                      backgroundColor: seg.color,
+                                    }}
+                                  />
                                 );
-                              })
-                            ) : (
-                              <span className="text-[#F3ECD8]/20">-</span>
-                            )}
+                              })}
+                            </div>
                           </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* X軸ラベル */}
+                    <div className="flex gap-2 sm:gap-3 pt-1.5 px-1">
+                      {chartData.bars.map((bar) => (
+                        <div key={bar.key} className="flex-1 text-center min-w-0 leading-tight">
+                          <div className="text-[10px] font-bold text-[#2A1B18] truncate">{bar.bottomLabel}</div>
+                          {bar.subLabel && (
+                            <div className="text-[9px] text-[#6B5A50]">{bar.subLabel}</div>
+                          )}
                         </div>
-                      );
-                    })}
+                      ))}
+                    </div>
+
+                    {/* 凡例 */}
+                    <div className="flex flex-wrap items-center justify-center gap-3 mt-3 pt-2 border-t border-[#2A1B18]/10 text-[10px] text-[#4A3B32]">
+                      {ACTIVITY_LIST.map((act) => (
+                        <span key={act} className="flex items-center gap-1 font-semibold">
+                          <span
+                            className="w-2.5 h-2.5 rounded-xs inline-block"
+                            style={{ backgroundColor: ACTIVITY_COLORS[act] }}
+                          />
+                          {act}
+                        </span>
+                      ))}
+                    </div>
                   </div>
                 </div>
               </div>
