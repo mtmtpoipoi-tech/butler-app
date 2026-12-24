@@ -28,11 +28,11 @@ const BGM_LIST = [
 
 const ACTIVITY_LIST = ['勉強', '仕事', '作業', '読書'];
 const ACTIVITY_COLORS: Record<string, string> = {
-  勉強: '#97B836',
-  仕事: '#E09F1F',
-  作業: '#2B6CB0',
-  読書: '#B83227',
-  その他: '#38B2AC',
+  勉強: '#D4AF37',
+  仕事: '#B85D43',
+  作業: '#7E9A6A',
+  読書: '#9A4A68',
+  その他: '#C8A97E',
 };
 
 const WORK_MINUTE_OPTIONS = Array.from({ length: 181 }, (_, i) => i); // 0〜180分
@@ -562,7 +562,7 @@ export default function TimerPage() {
     setChartOffset(0);
   };
 
-  // 日 / 週 / 月 積み上げ棒グラフデータ集計
+  // 日(その日の時間帯別) / 週(その週の7日間) / 月(その月の日ごと) 積み上げ棒グラフ
   const chartData = useMemo(() => {
     if (!isMounted || !viewDateStr) {
       return { bars: [] as ChartBarItem[], rangeLabel: '', maxSec: 1800, totalRangeSec: 0 };
@@ -587,113 +587,87 @@ export default function TimerPage() {
     };
 
     if (chartSpan === 'day') {
-      const end = new Date(baseDate);
-      end.setDate(end.getDate() + chartOffset * 7);
-      const start = new Date(end);
-      start.setDate(end.getDate() - 6);
+      const targetDate = new Date(baseDate);
+      targetDate.setDate(baseDate.getDate() + chartOffset);
+      const key = formatDateKey(targetDate);
+      const dayLogs = allActivityLogs[key] || {};
+
+      for (let h = 0; h < 24; h++) {
+        const hourSlotKey = `${h}:00`;
+        const hourRaw = dayLogs[hourSlotKey] || {};
+        const entries = Object.entries(hourRaw)
+          .map(([activity, val]) => ({ activity, seconds: Number(val) || 0 }))
+          .filter((item) => item.seconds > 0 && (chartActivityFilter === 'ALL' || item.activity === chartActivityFilter));
+        const totalSeconds = entries.reduce((sum, item) => sum + item.seconds, 0);
+
+        bars.push({
+          key: hourSlotKey,
+          topLabel: formatHoursMinutes(totalSeconds),
+          bottomLabel: `${h}時`,
+          totalSeconds,
+          segments: entries.map((item) => ({
+            activity: item.activity,
+            seconds: item.seconds,
+            color: ACTIVITY_COLORS[item.activity] || ACTIVITY_COLORS.その他,
+          })),
+        });
+      }
+
+      rangeLabel = `${targetDate.getFullYear()}年${String(targetDate.getMonth() + 1).padStart(2, '0')}月${String(targetDate.getDate()).padStart(2, '0')}日 (0〜23時)`;
+    } else if (chartSpan === 'week') {
+      const monday = new Date(baseDate);
+      const dayOfWeek = (monday.getDay() + 6) % 7; // 月曜=0
+      monday.setDate(monday.getDate() - dayOfWeek + chartOffset * 7);
+      const weekDays = ['月', '火', '水', '木', '金', '土', '日'];
 
       for (let i = 0; i < 7; i++) {
-        const d = new Date(start);
-        d.setDate(start.getDate() + i);
+        const d = new Date(monday);
+        d.setDate(monday.getDate() + i);
         const key = formatDateKey(d);
         const { totalSeconds, segments } = getDayBucket(key);
         bars.push({
           key,
           topLabel: formatHoursMinutes(totalSeconds),
           bottomLabel: `${d.getMonth() + 1}/${d.getDate()}`,
+          subLabel: weekDays[i],
           totalSeconds,
           segments,
         });
       }
-      rangeLabel = `${start.getFullYear()}年${String(start.getMonth() + 1).padStart(2, '0')}月${String(start.getDate()).padStart(2, '0')}日〜${end.getFullYear()}年${String(end.getMonth() + 1).padStart(2, '0')}月${String(end.getDate()).padStart(2, '0')}日`;
-    } else if (chartSpan === 'week') {
-      const currentMonday = new Date(baseDate);
-      const dayOfWeek = (currentMonday.getDay() + 6) % 7; // 月曜=0
-      currentMonday.setDate(currentMonday.getDate() - dayOfWeek + chartOffset * 7 * 7);
-      const startMonday = new Date(currentMonday);
-      startMonday.setDate(currentMonday.getDate() - 6 * 7);
 
-      for (let w = 0; w < 7; w++) {
-        const weekStart = new Date(startMonday);
-        weekStart.setDate(startMonday.getDate() + w * 7);
-        const weekTotals: Record<string, number> = {};
-        let weekTotalSec = 0;
-
-        for (let dOffset = 0; dOffset < 7; dOffset++) {
-          const d = new Date(weekStart);
-          d.setDate(weekStart.getDate() + dOffset);
-          const { segments } = getDayBucket(formatDateKey(d));
-          for (const seg of segments) {
-            weekTotals[seg.activity] = (weekTotals[seg.activity] || 0) + seg.seconds;
-            weekTotalSec += seg.seconds;
-          }
-        }
-
-        const segments = Object.entries(weekTotals).map(([activity, seconds]) => ({
-          activity,
-          seconds,
-          color: ACTIVITY_COLORS[activity] || ACTIVITY_COLORS.その他,
-        }));
-
-        bars.push({
-          key: formatDateKey(weekStart),
-          topLabel: formatHoursMinutes(weekTotalSec),
-          bottomLabel: `${weekStart.getMonth() + 1}/${weekStart.getDate()}`,
-          subLabel: '週',
-          totalSeconds: weekTotalSec,
-          segments,
-        });
-      }
-
-      const lastWeekEnd = new Date(currentMonday);
-      lastWeekEnd.setDate(currentMonday.getDate() + 6);
-      rangeLabel = `${startMonday.getFullYear()}年${String(startMonday.getMonth() + 1).padStart(2, '0')}月${String(startMonday.getDate()).padStart(2, '0')}日〜${lastWeekEnd.getFullYear()}年${String(lastWeekEnd.getMonth() + 1).padStart(2, '0')}月${String(lastWeekEnd.getDate()).padStart(2, '0')}日`;
+      const sunday = new Date(monday);
+      sunday.setDate(monday.getDate() + 6);
+      rangeLabel = `${monday.getFullYear()}年${String(monday.getMonth() + 1).padStart(2, '0')}月${String(monday.getDate()).padStart(2, '0')}日〜${sunday.getFullYear()}年${String(sunday.getMonth() + 1).padStart(2, '0')}月${String(sunday.getDate()).padStart(2, '0')}日`;
     } else {
-      const endMonth = new Date(baseDate.getFullYear(), baseDate.getMonth() + chartOffset * 6, 1);
-      const startMonth = new Date(endMonth.getFullYear(), endMonth.getMonth() - 5, 1);
+      const targetMonth = new Date(baseDate.getFullYear(), baseDate.getMonth() + chartOffset, 1);
+      const year = targetMonth.getFullYear();
+      const month = targetMonth.getMonth();
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
 
-      for (let m = 0; m < 6; m++) {
-        const curMonth = new Date(startMonth.getFullYear(), startMonth.getMonth() + m, 1);
-        const daysInMonth = new Date(curMonth.getFullYear(), curMonth.getMonth() + 1, 0).getDate();
-        const monthTotals: Record<string, number> = {};
-        let monthTotalSec = 0;
-
-        for (let day = 1; day <= daysInMonth; day++) {
-          const d = new Date(curMonth.getFullYear(), curMonth.getMonth(), day);
-          const { segments } = getDayBucket(formatDateKey(d));
-          for (const seg of segments) {
-            monthTotals[seg.activity] = (monthTotals[seg.activity] || 0) + seg.seconds;
-            monthTotalSec += seg.seconds;
-          }
-        }
-
-        const segments = Object.entries(monthTotals).map(([activity, seconds]) => ({
-          activity,
-          seconds,
-          color: ACTIVITY_COLORS[activity] || ACTIVITY_COLORS.その他,
-        }));
-
+      for (let day = 1; day <= daysInMonth; day++) {
+        const d = new Date(year, month, day);
+        const key = formatDateKey(d);
+        const { totalSeconds, segments } = getDayBucket(key);
         bars.push({
-          key: `${curMonth.getFullYear()}-${curMonth.getMonth() + 1}`,
-          topLabel: formatHoursMinutes(monthTotalSec),
-          bottomLabel: `${curMonth.getMonth() + 1}月`,
-          totalSeconds: monthTotalSec,
+          key,
+          topLabel: formatHoursMinutes(totalSeconds),
+          bottomLabel: `${day}`,
+          totalSeconds,
           segments,
         });
       }
 
-      const endMonthLastDay = new Date(endMonth.getFullYear(), endMonth.getMonth() + 1, 0);
-      rangeLabel = `${startMonth.getFullYear()}年${String(startMonth.getMonth() + 1).padStart(2, '0')}月01日〜${endMonthLastDay.getFullYear()}年${String(endMonthLastDay.getMonth() + 1).padStart(2, '0')}月${String(endMonthLastDay.getDate()).padStart(2, '0')}日`;
+      rangeLabel = `${year}年${String(month + 1).padStart(2, '0')}月 (1〜${daysInMonth}日)`;
     }
 
     const maxSec = Math.max(
-      chartSpan === 'month' ? 60 * 60 : 30 * 60,
+      chartSpan === 'day' ? 15 * 60 : 30 * 60,
       ...bars.map((b) => b.totalSeconds)
     );
     const totalRangeSec = bars.reduce((sum, b) => sum + b.totalSeconds, 0);
 
     return { bars, rangeLabel, maxSec, totalRangeSec };
-  }, [isMounted, allActivitySeconds, chartSpan, chartOffset, chartActivityFilter, viewDateStr]);
+  }, [isMounted, allActivitySeconds, allActivityLogs, chartSpan, chartOffset, chartActivityFilter, viewDateStr]);
 
   const handleExportData = () => {
     try {
@@ -1545,7 +1519,7 @@ export default function TimerPage() {
                   </div>
                 </div>
 
-                {/* 日・週・月 積み上げ棒グラフ */}
+                {/* 日・週・月 積み上げ棒グラフ（テーマカラー） */}
                 <div className="lg:col-span-7 bg-[#23090E] p-3.5 rounded-xl border border-[#BB8632]/30 flex flex-col gap-3">
                   <div className="flex items-center justify-between border-b border-[#BB8632]/40 pb-2">
                     <span className="text-xs font-bold text-[#BB8632] tracking-wider">学習推移（積み上げ棒グラフ）</span>
@@ -1611,8 +1585,16 @@ export default function TimerPage() {
                     </select>
                   </div>
 
-                  <div className="rounded-xl bg-[#FBF8F1] text-[#2A1B18] p-3 border border-[#BB8632]/60">
-                    <div className="h-52 flex items-end gap-2 sm:gap-3 pt-6 pb-2 px-1 border-b border-[#2A1B18]/15 relative">
+                  <div className="rounded-xl bg-[#1C070B] text-[#F3ECD8] p-3 border border-[#BB8632]/55 overflow-x-auto">
+                    <div
+                      className={`h-52 flex items-end pt-6 pb-2 px-1 border-b border-[#BB8632]/25 relative ${
+                        chartSpan === 'day'
+                          ? 'min-w-[680px] gap-1'
+                          : chartSpan === 'month'
+                            ? 'min-w-[780px] gap-1'
+                            : 'gap-2 sm:gap-3'
+                      }`}
+                    >
                       {chartData.bars.map((bar) => {
                         const heightPct = bar.totalSeconds > 0
                           ? Math.max(6, (bar.totalSeconds / chartData.maxSec) * 100)
@@ -1624,12 +1606,14 @@ export default function TimerPage() {
                             className="flex-1 h-full flex flex-col items-center justify-end min-w-0 group relative"
                             title={`${bar.bottomLabel}${bar.subLabel || ''}: ${bar.topLabel}`}
                           >
-                            <span className="text-[9px] sm:text-[10px] font-bold text-[#4A3B32] leading-tight text-center mb-1 whitespace-nowrap">
-                              {bar.totalSeconds > 0 ? bar.topLabel : ''}
-                            </span>
+                            {chartSpan === 'week' && bar.totalSeconds > 0 && (
+                              <span className="text-[9px] sm:text-[10px] font-bold text-[#E6C378] leading-tight text-center mb-1 whitespace-nowrap">
+                                {bar.topLabel}
+                              </span>
+                            )}
 
                             <div
-                              className="w-full max-w-[38px] rounded-t-sm overflow-hidden flex flex-col-reverse transition-all duration-300"
+                              className="w-full max-w-[38px] rounded-t-sm overflow-hidden flex flex-col-reverse transition-all duration-300 border-t border-[#BB8632]/40"
                               style={{ height: `${heightPct}%` }}
                             >
                               {bar.segments.map((seg) => {
@@ -1652,22 +1636,30 @@ export default function TimerPage() {
                       })}
                     </div>
 
-                    <div className="flex gap-2 sm:gap-3 pt-1.5 px-1">
+                    <div
+                      className={`flex pt-1.5 px-1 ${
+                        chartSpan === 'day'
+                          ? 'min-w-[680px] gap-1'
+                          : chartSpan === 'month'
+                            ? 'min-w-[780px] gap-1'
+                            : 'gap-2 sm:gap-3'
+                      }`}
+                    >
                       {chartData.bars.map((bar) => (
                         <div key={bar.key} className="flex-1 text-center min-w-0 leading-tight">
-                          <div className="text-[10px] font-bold text-[#2A1B18] truncate">{bar.bottomLabel}</div>
+                          <div className="text-[10px] font-bold text-[#F3ECD8]/90 truncate">{bar.bottomLabel}</div>
                           {bar.subLabel && (
-                            <div className="text-[9px] text-[#6B5A50]">{bar.subLabel}</div>
+                            <div className="text-[9px] text-[#BB8632]">{bar.subLabel}</div>
                           )}
                         </div>
                       ))}
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-center gap-3 mt-3 pt-2 border-t border-[#2A1B18]/10 text-[10px] text-[#4A3B32]">
+                    <div className="flex flex-wrap items-center justify-center gap-3 mt-3 pt-2 border-t border-[#BB8632]/20 text-[10px] text-[#F3ECD8]/85">
                       {ACTIVITY_LIST.map((act) => (
                         <span key={act} className="flex items-center gap-1 font-semibold">
                           <span
-                            className="w-2.5 h-2.5 rounded-xs inline-block"
+                            className="w-2.5 h-2.5 rounded-xs inline-block border border-[#F3ECD8]/25"
                             style={{ backgroundColor: ACTIVITY_COLORS[act] }}
                           />
                           {act}
