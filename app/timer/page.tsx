@@ -28,11 +28,11 @@ const BGM_LIST = [
 
 const ACTIVITY_LIST = ['勉強', '仕事', '作業', '読書'];
 const ACTIVITY_COLORS: Record<string, string> = {
-  勉強: '#D4AF37',
-  仕事: '#B85D43',
-  作業: '#7E9A6A',
-  読書: '#9A4A68',
-  その他: '#C8A97E',
+  勉強: '#6B141E',
+  仕事: '#B57C2A',
+  作業: '#4F6D52',
+  読書: '#8C3B4A',
+  その他: '#9C8263',
 };
 
 const WORK_MINUTE_OPTIONS = Array.from({ length: 181 }, (_, i) => i); // 0〜180分
@@ -838,6 +838,7 @@ export default function TimerPage() {
   };
 
   const isAudioOff = isMuted || volume === 0;
+  const isLibraryPreTimer = entryChoice === 'library' && !isRunning;
 
   return (
     <>
@@ -847,10 +848,10 @@ export default function TimerPage() {
           font-family: 'Shippori Mincho', 'Hiragino Mincho ProN', 'Yu Mincho', serif;
         }
         .gothic-btn {
-          box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6), inset 0 1px 1px rgba(255, 255, 255, 0.3);
+          box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45), inset 0 1px 1px rgba(255, 255, 255, 0.25);
           transition: all 0.2s ease-in-out;
         }
-        .gothic-btn:hover { filter: brightness(1.15); transform: translateY(-1px); }
+        .gothic-btn:hover { filter: brightness(1.12); transform: translateY(-1px); }
         .gothic-btn:active { transform: translateY(1px); }
 
         .alarm-drum-scroll {
@@ -864,6 +865,13 @@ export default function TimerPage() {
         .alarm-drum-item {
           scroll-snap-align: center;
           height: ${ITEM_HEIGHT}px;
+        }
+
+        .parchment-journal {
+          background: linear-gradient(180deg, #F8EFE0 0%, #F2E4CC 55%, #EAD8B7 100%);
+          color: #2A1714;
+          border: 2px solid #C59B43;
+          box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75), inset 0 0 0 1px rgba(107, 20, 30, 0.25);
         }
       `}</style>
 
@@ -886,7 +894,7 @@ export default function TimerPage() {
               : entryChoice === 'library'
                 ? isRunning
                   ? 'bg-black/25'
-                  : 'bg-black/45 backdrop-blur-[1px]'
+                  : 'bg-black/30 backdrop-blur-[1px]'
                 : isRunning
                   ? 'bg-black/15'
                   : 'bg-black/40 backdrop-blur-[1px]'
@@ -1177,44 +1185,95 @@ export default function TimerPage() {
           <div className="relative z-10 w-full max-w-md flex flex-col items-center">
             <div className="w-full mb-2 flex justify-between items-center gap-2">
               <div className="flex items-center gap-1.5">
-                <a href="/" onClick={handleNavigateHome} className="text-[11px] text-[#BB8632] hover:underline flex items-center gap-1 bg-[#561B24]/80 px-2.5 py-1 rounded-lg border border-[#BB8632]/50 cursor-pointer">
+                <a
+                  href="/"
+                  onClick={handleNavigateHome}
+                  className={`text-[11px] hover:underline flex items-center gap-1 px-2.5 py-1 rounded-lg cursor-pointer backdrop-blur-md ${
+                    isLibraryPreTimer
+                      ? 'text-[#E6C378] bg-black/45 border border-[#E6C378]/45'
+                      : 'text-[#BB8632] bg-[#561B24]/80 border border-[#BB8632]/50'
+                  }`}
+                >
                   ← お部屋へ
                 </a>
                 <button
                   type="button"
                   onClick={() => switchEntryChoiceWithFade(entryChoice === 'library' ? 'standard' : 'library')}
-                  className="text-[11px] text-[#F3ECD8]/85 hover:text-[#BB8632] flex items-center gap-1 bg-[#561B24]/80 px-2.5 py-1 rounded-lg border border-[#BB8632]/40 cursor-pointer"
+                  className={`text-[11px] flex items-center gap-1 px-2.5 py-1 rounded-lg cursor-pointer backdrop-blur-md ${
+                    isLibraryPreTimer
+                      ? 'text-[#F3ECD8]/90 hover:text-[#E6C378] bg-black/45 border border-white/25'
+                      : 'text-[#F3ECD8]/85 hover:text-[#BB8632] bg-[#561B24]/80 border border-[#BB8632]/40'
+                  }`}
                 >
                   {entryChoice === 'library' ? 'タイマーへ' : '第一図書館へ'}
                 </button>
               </div>
-              <button onClick={() => setIsScheduleModalOpen(true)} type="button" className="text-[11px] text-[#F3ECD8] font-bold hover:brightness-110 flex items-center gap-1 bg-[#A46D37]/90 px-2.5 py-1 rounded-lg border border-[#BB8632] shadow-lg cursor-pointer">
+              <button
+                onClick={() => setIsScheduleModalOpen(true)}
+                type="button"
+                className={`text-[11px] font-bold hover:brightness-110 flex items-center gap-1 px-2.5 py-1 rounded-lg shadow-lg cursor-pointer backdrop-blur-md ${
+                  isLibraryPreTimer
+                    ? 'text-[#F3ECD8] bg-black/55 border border-[#E6C378]/70'
+                    : 'text-[#F3ECD8] bg-[#A46D37]/90 border border-[#BB8632]'
+                }`}
+              >
                 作業記録
               </button>
             </div>
 
-            <div className="w-full rounded-2xl px-4 py-2.5 mb-3 shadow-2xl backdrop-blur-md flex flex-col gap-1.5 text-center" style={{ backgroundColor: 'rgba(86, 27, 36, 0.9)', border: '1px solid #BB8632' }}>
+            <div
+              className="w-full rounded-2xl px-4 py-2.5 mb-3 shadow-2xl backdrop-blur-md flex flex-col gap-1.5 text-center"
+              style={
+                isLibraryPreTimer
+                  ? { backgroundColor: 'rgba(18, 12, 10, 0.56)', border: '1px solid rgba(230, 195, 120, 0.45)' }
+                  : { backgroundColor: 'rgba(86, 27, 36, 0.9)', border: '1px solid #BB8632' }
+              }
+            >
               <p className="text-sm font-bold tracking-widest">{dateTimeStr || '----年--月--日 (-) --:--:--'}</p>
-              <div className="border-t pt-1.5 flex flex-col gap-0.5" style={{ borderColor: 'rgba(187, 134, 50, 0.35)' }}>
+              <div
+                className="border-t pt-1.5 flex flex-col gap-0.5"
+                style={{ borderColor: isLibraryPreTimer ? 'rgba(230, 195, 120, 0.25)' : 'rgba(187, 134, 50, 0.35)' }}
+              >
                 <span className="text-[11px] font-semibold tracking-wider opacity-80">本日の集中実績 (秒単位で保存中)</span>
-                <span className="text-xs font-bold tracking-wide text-[#BB8632]">{isMounted ? renderTodaySummary() : '0分 (0秒)'}</span>
+                <span className={`text-xs font-bold tracking-wide ${isLibraryPreTimer ? 'text-[#E6C378]' : 'text-[#BB8632]'}`}>
+                  {isMounted ? renderTodaySummary() : '0分 (0秒)'}
+                </span>
               </div>
             </div>
 
-            <div className="w-full rounded-3xl p-4 sm:p-5 shadow-2xl text-center backdrop-blur-md" style={{ backgroundColor: 'rgba(86, 27, 36, 0.92)', border: '1px solid #BB8632' }}>
+            <div
+              className="w-full rounded-3xl p-4 sm:p-5 shadow-2xl text-center backdrop-blur-md"
+              style={
+                isLibraryPreTimer
+                  ? { backgroundColor: 'rgba(18, 12, 10, 0.58)', border: '1px solid rgba(230, 195, 120, 0.45)' }
+                  : { backgroundColor: 'rgba(86, 27, 36, 0.92)', border: '1px solid #BB8632' }
+              }
+            >
               <h1 className="text-lg sm:text-xl font-bold mb-0.5 tracking-wide">{isBreak ? '休憩時間' : getActiveModeTitle()}</h1>
-              <p className="text-[11px] mb-2.5 tracking-wider opacity-70">{isBreak ? '次のセッションに向けてリラックスしてください' : '主様の集中をサポートいたします'}</p>
+              <p className="text-[11px] mb-2.5 tracking-wider opacity-75">{isBreak ? '次のセッションに向けてリラックスしてください' : '主様の集中をサポートいたします'}</p>
 
               {!isBreak && (
                 <div className="mb-3 flex justify-center items-center gap-1.5 flex-wrap">
-                  <span className="text-[11px] text-[#BB8632] mr-0.5">内容:</span>
+                  <span className={`text-[11px] mr-0.5 ${isLibraryPreTimer ? 'text-[#E6C378]' : 'text-[#BB8632]'}`}>内容:</span>
                   {ACTIVITY_LIST.map((act) => (
                     <button
                       key={act}
                       onClick={() => setSelectedActivity(act)}
                       type="button"
                       className="px-2.5 py-0.5 rounded-lg text-[11px] font-medium transition cursor-pointer"
-                      style={{ backgroundColor: selectedActivity === act ? '#BB8632' : '#3B1218', color: selectedActivity === act ? '#240A0E' : '#F3ECD8', border: '1px solid #BB8632' }}
+                      style={
+                        isLibraryPreTimer
+                          ? {
+                              backgroundColor: selectedActivity === act ? '#E6C378' : 'rgba(0, 0, 0, 0.35)',
+                              color: selectedActivity === act ? '#1A110E' : '#F3ECD8',
+                              border: '1px solid rgba(230, 195, 120, 0.5)',
+                            }
+                          : {
+                              backgroundColor: selectedActivity === act ? '#BB8632' : '#3B1218',
+                              color: selectedActivity === act ? '#240A0E' : '#F3ECD8',
+                              border: '1px solid #BB8632',
+                            }
+                      }
                     >
                       {act}
                     </button>
@@ -1225,21 +1284,54 @@ export default function TimerPage() {
               <div className="text-4xl font-extrabold tracking-widest mb-3">{formatTime(timeLeft)}</div>
 
               <div className="flex justify-center gap-2.5 mb-4">
-                <button onClick={toggleTimer} type="button" className="gothic-btn px-5 py-1.5 rounded-lg text-sm font-bold tracking-wider cursor-pointer lowercase" style={{ background: 'linear-gradient(180deg, #A46D37 0%, #8A5A2D 100%)', color: '#F3ECD8', border: '1px solid #BB8632' }}>
+                <button
+                  onClick={toggleTimer}
+                  type="button"
+                  className="gothic-btn px-5 py-1.5 rounded-lg text-sm font-bold tracking-wider cursor-pointer lowercase"
+                  style={
+                    isLibraryPreTimer
+                      ? { background: 'linear-gradient(180deg, rgba(230, 195, 120, 0.92) 0%, rgba(164, 109, 55, 0.92) 100%)', color: '#1A110E', border: '1px solid #E6C378' }
+                      : { background: 'linear-gradient(180deg, #A46D37 0%, #8A5A2D 100%)', color: '#F3ECD8', border: '1px solid #BB8632' }
+                  }
+                >
                   start
                 </button>
-                <button onClick={handleReset} type="button" className="gothic-btn px-4 py-1.5 rounded-lg text-sm font-bold tracking-wider cursor-pointer lowercase" style={{ background: 'linear-gradient(180deg, #3B1218 0%, #2A0C11 100%)', color: '#F3ECD8', border: '1px solid rgba(187, 134, 50, 0.5)' }}>
+                <button
+                  onClick={handleReset}
+                  type="button"
+                  className="gothic-btn px-4 py-1.5 rounded-lg text-sm font-bold tracking-wider cursor-pointer lowercase"
+                  style={
+                    isLibraryPreTimer
+                      ? { background: 'rgba(0, 0, 0, 0.45)', color: '#F3ECD8', border: '1px solid rgba(255, 255, 255, 0.25)' }
+                      : { background: 'linear-gradient(180deg, #3B1218 0%, #2A0C11 100%)', color: '#F3ECD8', border: '1px solid rgba(187, 134, 50, 0.5)' }
+                  }
+                >
                   reset
                 </button>
               </div>
 
-              <div className="border-t pt-3" style={{ borderColor: 'rgba(187, 134, 50, 0.3)' }}>
-                <p className="text-[11px] mb-1.5 text-left tracking-wider opacity-70">モード選択</p>
+              <div
+                className="border-t pt-3"
+                style={{ borderColor: isLibraryPreTimer ? 'rgba(230, 195, 120, 0.25)' : 'rgba(187, 134, 50, 0.3)' }}
+              >
+                <p className="text-[11px] mb-1.5 text-left tracking-wider opacity-75">モード選択</p>
                 <button
                   onClick={() => setCurrentMode('pomodoro25')}
                   type="button"
                   className="gothic-btn w-full py-2 px-3.5 rounded-xl text-xs sm:text-sm font-medium text-left transition cursor-pointer"
-                  style={{ background: currentMode === 'pomodoro25' && !isBreak ? 'linear-gradient(180deg, #A46D37 0%, #8A5A2D 100%)' : 'linear-gradient(180deg, #3B1218 0%, #2A0C11 100%)', color: '#F3ECD8', border: currentMode === 'pomodoro25' && !isBreak ? '1px solid #BB8632' : '1px solid rgba(187, 134, 50, 0.3)' }}
+                  style={
+                    isLibraryPreTimer
+                      ? {
+                          background: currentMode === 'pomodoro25' && !isBreak ? 'rgba(230, 195, 120, 0.26)' : 'rgba(0, 0, 0, 0.38)',
+                          color: '#F3ECD8',
+                          border: currentMode === 'pomodoro25' && !isBreak ? '1px solid #E6C378' : '1px solid rgba(255, 255, 255, 0.2)',
+                        }
+                      : {
+                          background: currentMode === 'pomodoro25' && !isBreak ? 'linear-gradient(180deg, #A46D37 0%, #8A5A2D 100%)' : 'linear-gradient(180deg, #3B1218 0%, #2A0C11 100%)',
+                          color: '#F3ECD8',
+                          border: currentMode === 'pomodoro25' && !isBreak ? '1px solid #BB8632' : '1px solid rgba(187, 134, 50, 0.3)',
+                        }
+                  }
                 >
                   {POMODORO_CONFIG.name}
                 </button>
@@ -1247,24 +1339,36 @@ export default function TimerPage() {
                 <div
                   onClick={() => setCurrentMode('custom')}
                   className={`mt-2.5 rounded-2xl p-2.5 text-left transition cursor-pointer ${
-                    currentMode === 'custom' && !isBreak
-                      ? 'bg-[#2A0C11]/95 border-2 border-[#BB8632] shadow-lg'
-                      : 'bg-[#2A0C11]/75 border border-[#BB8632]/40 hover:border-[#BB8632]/80'
+                    isLibraryPreTimer
+                      ? currentMode === 'custom' && !isBreak
+                        ? 'bg-black/55 border-2 border-[#E6C378] shadow-lg'
+                        : 'bg-black/40 border border-white/20 hover:border-[#E6C378]/70'
+                      : currentMode === 'custom' && !isBreak
+                        ? 'bg-[#2A0C11]/95 border-2 border-[#BB8632] shadow-lg'
+                        : 'bg-[#2A0C11]/75 border border-[#BB8632]/40 hover:border-[#BB8632]/80'
                   }`}
                 >
                   <div className="flex justify-between items-center mb-1.5 px-0.5">
-                    <span className="text-xs font-bold text-[#BB8632]">自由時間設定</span>
+                    <span className={`text-xs font-bold ${isLibraryPreTimer ? 'text-[#E6C378]' : 'text-[#BB8632]'}`}>自由時間設定</span>
                     <span className="text-xs text-[#F3ECD8] font-bold">
                       {customWorkMinutes} 分
                     </span>
                   </div>
 
                   <div
-                    className="relative rounded-xl bg-[#160508] border border-[#BB8632]/40 overflow-hidden select-none"
+                    className={`relative rounded-xl overflow-hidden select-none ${
+                      isLibraryPreTimer
+                        ? 'bg-black/55 border border-white/20'
+                        : 'bg-[#160508] border border-[#BB8632]/40'
+                    }`}
                     style={{ height: `${ITEM_HEIGHT * 3}px` }}
                   >
                     <div
-                      className="pointer-events-none absolute left-2 right-2 z-10 rounded-lg bg-[#BB8632]/25 border border-[#BB8632]/70"
+                      className={`pointer-events-none absolute left-2 right-2 z-10 rounded-lg ${
+                        isLibraryPreTimer
+                          ? 'bg-[#E6C378]/20 border border-[#E6C378]/65'
+                          : 'bg-[#BB8632]/25 border border-[#BB8632]/70'
+                      }`}
                       style={{
                         top: `${ITEM_HEIGHT}px`,
                         height: `${ITEM_HEIGHT}px`,
@@ -1282,11 +1386,11 @@ export default function TimerPage() {
                     >
                       {WORK_MINUTE_OPTIONS.map((m) => {
                         const diff = Math.abs(m - customWorkMinutes);
-                        let itemStyleClass = 'text-[#F3ECD8]/20 text-[11px] font-normal';
+                        let itemStyleClass = 'text-[#F3ECD8]/25 text-[11px] font-normal';
                         if (diff === 0) {
                           itemStyleClass = 'text-[#F3ECD8] text-sm font-extrabold';
                         } else if (diff === 1) {
-                          itemStyleClass = 'text-[#F3ECD8]/55 text-xs font-semibold';
+                          itemStyleClass = 'text-[#F3ECD8]/60 text-xs font-semibold';
                         }
 
                         return (
@@ -1313,59 +1417,68 @@ export default function TimerPage() {
           </div>
         )}
 
+        {/* 📜 羊皮紙＆深紅しおりテーマの作業記録モーダル */}
         {isScheduleModalOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md">
-            <div className="w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-2xl p-4 sm:p-6 shadow-2xl border bg-[#2B0C12] border-[#BB8632] text-[#F3ECD8] relative">
+            <div className="parchment-journal w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-3xl p-4 sm:p-6 relative">
+              {/* 右上の深紅しおりリボン */}
+              <div
+                className="pointer-events-none absolute top-0 right-10 w-6 h-14 rounded-b-md shadow-md"
+                style={{ backgroundColor: '#6B141E' }}
+              />
 
-              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-[#BB8632]/40 pb-3 mb-4 gap-3">
+              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-[#C59B43]/60 pb-3 mb-4 gap-3 pr-10">
                 <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
-                  <h2 className="text-base sm:text-xl font-bold tracking-widest text-[#F3ECD8]">WORK LOG & SCHEDULE</h2>
+                  <div>
+                    <p className="text-[10px] tracking-[0.22em] text-[#7A5B2A] font-bold">MEMOIR & WORK LOG</p>
+                    <h2 className="text-lg sm:text-xl font-bold tracking-wider text-[#2A1714]">作業記録</h2>
+                  </div>
 
-                  <div className="flex items-center gap-1.5 bg-[#3B1218] px-3 py-1.5 rounded-lg border border-[#BB8632]">
-                    <button onClick={() => handleShiftDate(-1)} type="button" className="text-xs bg-[#2B0C12] text-[#BB8632] px-2 py-0.5 rounded font-bold hover:bg-[#BB8632] hover:text-[#1A070B] transition cursor-pointer">◀ 前日</button>
-                    <button onClick={handleResetToToday} type="button" className="text-xs bg-[#BB8632] text-[#1A070B] px-2.5 py-0.5 rounded font-bold hover:brightness-110 transition cursor-pointer">今日</button>
-                    <button onClick={() => handleShiftDate(1)} type="button" className="text-xs bg-[#2B0C12] text-[#BB8632] px-2 py-0.5 rounded font-bold hover:bg-[#BB8632] hover:text-[#1A070B] transition cursor-pointer">翌日 ▶</button>
+                  <div className="flex items-center gap-1.5 bg-[#EAD8B7] px-3 py-1.5 rounded-lg border border-[#C59B43]">
+                    <button onClick={() => handleShiftDate(-1)} type="button" className="text-xs bg-[#F8EFE0] text-[#6B141E] px-2 py-0.5 rounded font-bold border border-[#C59B43]/60 hover:bg-[#6B141E] hover:text-[#F8EFE0] transition cursor-pointer">◀ 前日</button>
+                    <button onClick={handleResetToToday} type="button" className="text-xs bg-[#6B141E] text-[#F8EFE0] px-2.5 py-0.5 rounded font-bold hover:brightness-110 transition cursor-pointer">今日</button>
+                    <button onClick={() => handleShiftDate(1)} type="button" className="text-xs bg-[#F8EFE0] text-[#6B141E] px-2 py-0.5 rounded font-bold border border-[#C59B43]/60 hover:bg-[#6B141E] hover:text-[#F8EFE0] transition cursor-pointer">翌日 ▶</button>
                   </div>
                 </div>
 
-                <button onClick={() => setIsScheduleModalOpen(false)} type="button" className="text-xs text-[#BB8632] hover:underline font-bold px-2.5 py-1.5 bg-[#3B1218] rounded-lg border border-[#BB8632]/50 cursor-pointer shrink-0">
+                <button onClick={() => setIsScheduleModalOpen(false)} type="button" className="text-xs text-[#6B141E] hover:underline font-bold px-2.5 py-1.5 bg-[#EAD8B7] rounded-lg border border-[#C59B43]/70 cursor-pointer shrink-0">
                   閉じる ✕
                 </button>
               </div>
 
-              <div className="mb-4 bg-[#3B1218] p-3 rounded-xl border border-[#BB8632]/60 flex flex-col sm:flex-row justify-between items-center gap-3">
+              <div className="mb-4 bg-[#EFE2CA]/80 p-3 rounded-xl border border-[#C59B43]/65 flex flex-col sm:flex-row justify-between items-center gap-3">
                 <div>
-                  <p className="text-xs font-bold text-[#BB8632] mb-0.5">データのバックアップと復元</p>
-                  <p className="text-[10px] text-[#F3ECD8]/70">機種変更やアイコン再登録に備え、データをファイルとして保存できます。</p>
+                  <p className="text-xs font-bold text-[#6B141E] mb-0.5">データのバックアップと復元</p>
+                  <p className="text-[10px] text-[#5C4638]">機種変更やアイコン再登録に備え、データをファイルとして保存できます。</p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <button onClick={handleExportData} type="button" className="px-3 py-1.5 bg-[#BB8632] text-[#1A070B] font-bold text-xs rounded hover:brightness-110 transition cursor-pointer">
+                  <button onClick={handleExportData} type="button" className="px-3 py-1.5 bg-[#6B141E] text-[#F8EFE0] font-bold text-xs rounded hover:brightness-110 transition cursor-pointer">
                     データを保存
                   </button>
-                  <label className="px-3 py-1.5 bg-[#2B0C12] text-[#BB8632] border border-[#BB8632] font-bold text-xs rounded hover:bg-[#BB8632] hover:text-[#1A070B] transition cursor-pointer">
+                  <label className="px-3 py-1.5 bg-[#F8EFE0] text-[#6B141E] border border-[#6B141E] font-bold text-xs rounded hover:bg-[#6B141E] hover:text-[#F8EFE0] transition cursor-pointer">
                     データを復元
                     <input type="file" accept=".json" onChange={handleImportData} className="hidden" />
                   </label>
                 </div>
               </div>
 
-              <div className="mb-4 bg-[#A46D37]/20 p-2.5 rounded-xl border border-[#BB8632] text-center">
-                <p className="text-xs sm:text-sm font-bold tracking-wider text-[#BB8632]">
-                  現在表示している記録の日付： <span className="text-[#F3ECD8] underline text-base ml-1">{viewDateStr}</span>
+              <div className="mb-4 bg-[#E6D3B0] p-2.5 rounded-xl border border-[#C59B43] text-center">
+                <p className="text-xs sm:text-sm font-bold tracking-wider text-[#6B141E]">
+                  現在表示している記録の日付： <span className="text-[#2A1714] underline text-base ml-1">{viewDateStr}</span>
                 </p>
               </div>
 
               <div
                 onPaste={handlePasteScreenshot}
-                className="mb-4 bg-[#3B1218] p-3.5 rounded-xl border border-[#BB8632]/60 space-y-3"
+                className="mb-4 bg-[#EFE2CA]/80 p-3.5 rounded-xl border border-[#C59B43]/65 space-y-3"
               >
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-                  <p className="text-xs font-bold text-[#BB8632]">集中時間の加算（手入力 / 他アプリスクショ貼付）</p>
-                  <span className="text-[10px] text-[#F3ECD8]/70">枠内をタップして Ctrl+V でスクショ貼り付け、または画像選択</span>
+                  <p className="text-xs font-bold text-[#6B141E]">集中時間の加算（手入力 / 他アプリスクショ貼付）</p>
+                  <span className="text-[10px] text-[#5C4638]">枠内をタップして Ctrl+V でスクショ貼り付け、または画像選択</span>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
-                  <label className="px-3 py-1.5 bg-[#2B0C12] text-[#BB8632] border border-[#BB8632]/60 font-bold text-xs rounded hover:bg-[#BB8632] hover:text-[#1A070B] transition cursor-pointer">
+                  <label className="px-3 py-1.5 bg-[#F8EFE0] text-[#6B141E] border border-[#C59B43] font-bold text-xs rounded hover:bg-[#6B141E] hover:text-[#F8EFE0] transition cursor-pointer">
                     スクショ画像を選ぶ
                     <input
                       type="file"
@@ -1382,19 +1495,19 @@ export default function TimerPage() {
                         setScreenshotPreview(null);
                         setScreenshotName('');
                       }}
-                      className="px-2.5 py-1 bg-[#2B0C12] text-[#F3ECD8]/80 border border-[#BB8632]/30 text-[11px] rounded hover:text-[#BB8632] cursor-pointer"
+                      className="px-2.5 py-1 bg-[#F8EFE0] text-[#5C4638] border border-[#C59B43]/60 text-[11px] rounded hover:text-[#6B141E] cursor-pointer"
                     >
                       画像を消去 ✕
                     </button>
                   )}
 
                   {screenshotName && (
-                    <span className="text-[11px] text-[#F3ECD8]/75 truncate max-w-[200px]">{screenshotName}</span>
+                    <span className="text-[11px] text-[#5C4638] truncate max-w-[200px]">{screenshotName}</span>
                   )}
                 </div>
 
                 {screenshotPreview && (
-                  <div className="rounded-lg overflow-hidden border border-[#BB8632]/50 bg-[#1A070B] p-2">
+                  <div className="rounded-lg overflow-hidden border border-[#C59B43] bg-[#F8EFE0] p-2">
                     <img
                       src={screenshotPreview}
                       alt="貼り付けたスクリーンショット"
@@ -1407,7 +1520,7 @@ export default function TimerPage() {
                   <select
                     value={manualActivity}
                     onChange={(e) => setManualActivity(e.target.value)}
-                    className="px-2.5 py-1.5 rounded bg-[#2B0C12] border border-[#BB8632]/50 text-xs text-[#F3ECD8] outline-none"
+                    className="px-2.5 py-1.5 rounded bg-[#F8EFE0] border border-[#C59B43] text-xs text-[#2A1714] outline-none"
                   >
                     {ACTIVITY_LIST.map((act) => (
                       <option key={act} value={act}>{act}</option>
@@ -1417,7 +1530,7 @@ export default function TimerPage() {
                   <select
                     value={manualHourSlot}
                     onChange={(e) => setManualHourSlot(e.target.value)}
-                    className="px-2.5 py-1.5 rounded bg-[#2B0C12] border border-[#BB8632]/50 text-xs text-[#F3ECD8] outline-none"
+                    className="px-2.5 py-1.5 rounded bg-[#F8EFE0] border border-[#C59B43] text-xs text-[#2A1714] outline-none"
                   >
                     {hours.map((h) => (
                       <option key={h} value={h}>{h} 枠</option>
@@ -1431,9 +1544,9 @@ export default function TimerPage() {
                       max={999}
                       value={manualMinutes}
                       onChange={(e) => setManualMinutes(e.target.value)}
-                      className="w-16 px-2 py-1.5 rounded bg-[#2B0C12] border border-[#BB8632]/50 text-xs text-[#F3ECD8] text-right outline-none"
+                      className="w-16 px-2 py-1.5 rounded bg-[#F8EFE0] border border-[#C59B43] text-xs text-[#2A1714] text-right outline-none"
                     />
-                    <span className="text-xs text-[#F3ECD8]/80">分</span>
+                    <span className="text-xs text-[#4A362A]">分</span>
                   </div>
 
                   <div className="flex items-center gap-1">
@@ -1443,63 +1556,63 @@ export default function TimerPage() {
                       max={59}
                       value={manualSeconds}
                       onChange={(e) => setManualSeconds(e.target.value)}
-                      className="w-16 px-2 py-1.5 rounded bg-[#2B0C12] border border-[#BB8632]/50 text-xs text-[#F3ECD8] text-right outline-none"
+                      className="w-16 px-2 py-1.5 rounded bg-[#F8EFE0] border border-[#C59B43] text-xs text-[#2A1714] text-right outline-none"
                     />
-                    <span className="text-xs text-[#F3ECD8]/80">秒</span>
+                    <span className="text-xs text-[#4A362A]">秒</span>
                   </div>
 
                   <button
                     type="submit"
-                    className="px-3.5 py-1.5 bg-[#BB8632] text-[#1A070B] font-bold text-xs rounded hover:brightness-110 transition cursor-pointer"
+                    className="px-3.5 py-1.5 bg-[#6B141E] text-[#F8EFE0] font-bold text-xs rounded hover:brightness-110 transition cursor-pointer"
                   >
                     集中時間を加算
                   </button>
                 </form>
               </div>
 
-              <div className="mb-4 bg-[#3B1218] p-3 rounded-xl border border-[#BB8632]/40">
-                <p className="text-[10px] text-[#BB8632] tracking-widest mb-1 font-bold">MEMO / {viewDateStr} の目標</p>
+              <div className="mb-4 bg-[#F8EFE0]/85 p-3 rounded-xl border border-[#C59B43]/65">
+                <p className="text-[10px] text-[#6B141E] tracking-widest mb-1 font-bold">MEMO / {viewDateStr} の目標</p>
                 <input
                   type="text"
                   value={allMemos[viewDateStr] || ''}
                   onChange={(e) => updateMemo(e.target.value)}
-                  className="w-full bg-transparent text-xs text-[#F3ECD8] outline-none border-b border-[#BB8632]/30 pb-1 placeholder-[#F3ECD8]/30"
+                  className="w-full bg-transparent text-xs text-[#2A1714] outline-none border-b border-[#C59B43] pb-1 placeholder-[#8C7563]"
                   placeholder="この日の目標やメモを入力..."
                 />
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-                <div className="lg:col-span-5 bg-[#23090E] p-3.5 rounded-xl border border-[#BB8632]/30 flex flex-col justify-between">
+                <div className="lg:col-span-5 bg-[#F8EFE0]/85 p-3.5 rounded-xl border border-[#C59B43]/65 flex flex-col justify-between">
                   <div>
-                    <div className="flex items-center justify-between border-b border-[#BB8632]/40 pb-2 mb-3">
-                      <span className="text-xs font-bold text-[#BB8632] tracking-wider">To do list</span>
-                      <span className="text-[10px] text-[#F3ECD8]/60">{viewDateStr}</span>
+                    <div className="flex items-center justify-between border-b border-[#C59B43]/65 pb-2 mb-3">
+                      <span className="text-xs font-bold text-[#6B141E] tracking-wider">To do list</span>
+                      <span className="text-[10px] text-[#6E5848]">{viewDateStr}</span>
                     </div>
 
                     <form onSubmit={handleAddTodo} className="flex gap-1.5 mb-3 items-center">
-                      <input type="text" placeholder="教科" value={newCategory} onChange={(e) => setNewCategory(e.target.value)} className="w-16 px-2 py-1 rounded bg-[#3B1218] border border-[#BB8632]/40 text-xs text-[#F3ECD8] outline-none" />
-                      <input type="text" placeholder="内容を入力..." value={newContent} onChange={(e) => setNewContent(e.target.value)} className="flex-1 min-w-0 px-2 py-1 rounded bg-[#3B1218] border border-[#BB8632]/40 text-xs text-[#F3ECD8] outline-none" />
-                      <button type="submit" className="px-2.5 py-1 bg-[#BB8632] text-[#1A070B] font-bold text-xs rounded hover:bg-[#D49E4B] transition cursor-pointer shrink-0">追加</button>
+                      <input type="text" placeholder="教科" value={newCategory} onChange={(e) => setNewCategory(e.target.value)} className="w-16 px-2 py-1 rounded bg-[#EFE2CA] border border-[#C59B43] text-xs text-[#2A1714] outline-none" />
+                      <input type="text" placeholder="内容を入力..." value={newContent} onChange={(e) => setNewContent(e.target.value)} className="flex-1 min-w-0 px-2 py-1 rounded bg-[#EFE2CA] border border-[#C59B43] text-xs text-[#2A1714] outline-none" />
+                      <button type="submit" className="px-2.5 py-1 bg-[#6B141E] text-[#F8EFE0] font-bold text-xs rounded hover:brightness-110 transition cursor-pointer shrink-0">追加</button>
                     </form>
 
                     <div className="space-y-2 mb-4 max-h-[160px] overflow-y-auto pr-1">
                       {(allTodos[viewDateStr] || []).length > 0 ? (
                         (allTodos[viewDateStr] || []).map((item, idx) => (
-                          <div key={idx} className="flex items-center gap-2 bg-[#3B1218]/60 p-2 rounded border border-[#BB8632]/20">
-                            <span className="text-[10px] bg-[#BB8632] text-[#1A070B] px-1.5 py-0.5 rounded font-bold shrink-0">{item.category}</span>
-                            <span className={`text-xs text-[#F3ECD8] flex-1 break-all ${item.ok ? 'line-through opacity-50' : ''}`}>{item.content}</span>
-                            <button onClick={() => toggleTodoOk(idx)} type="button" className={`w-5 h-5 rounded flex items-center justify-center text-xs font-bold cursor-pointer shrink-0 ${item.ok ? 'bg-[#BB8632] text-[#1A070B]' : 'bg-[#1A070B] text-[#BB8632] border border-[#BB8632]/50'}`}>{item.ok ? '✓' : ''}</button>
-                            <button onClick={() => deleteTodo(idx)} type="button" className="text-[10px] text-red-400 hover:underline px-1 cursor-pointer opacity-60">✕</button>
+                          <div key={idx} className="flex items-center gap-2 bg-[#EFE2CA] p-2 rounded border border-[#C59B43]/50">
+                            <span className="text-[10px] bg-[#6B141E] text-[#F8EFE0] px-1.5 py-0.5 rounded font-bold shrink-0">{item.category}</span>
+                            <span className={`text-xs text-[#2A1714] flex-1 break-all ${item.ok ? 'line-through opacity-50' : ''}`}>{item.content}</span>
+                            <button onClick={() => toggleTodoOk(idx)} type="button" className={`w-5 h-5 rounded flex items-center justify-center text-xs font-bold cursor-pointer shrink-0 ${item.ok ? 'bg-[#6B141E] text-[#F8EFE0]' : 'bg-[#F8EFE0] text-[#6B141E] border border-[#C59B43]'}`}>{item.ok ? '✓' : ''}</button>
+                            <button onClick={() => deleteTodo(idx)} type="button" className="text-[10px] text-[#6B141E] hover:underline px-1 cursor-pointer opacity-75">✕</button>
                           </div>
                         ))
                       ) : (
-                        <p className="text-xs text-[#F3ECD8]/40 italic py-4 text-center">この日のTo do listはありません</p>
+                        <p className="text-xs text-[#7D6656] italic py-4 text-center">この日のTo do listはありません</p>
                       )}
                     </div>
                   </div>
 
-                  <div className="bg-[#3B1218] p-3 rounded-xl border border-[#BB8632]/40">
-                    <p className="text-xs font-bold text-[#BB8632] mb-1.5">{viewDateStr} の総集中時間</p>
+                  <div className="bg-[#EAD8B7] p-3 rounded-xl border border-[#C59B43]/70">
+                    <p className="text-xs font-bold text-[#6B141E] mb-1.5">{viewDateStr} の総集中時間</p>
                     <div className="flex flex-wrap gap-2">
                       {Object.entries(allActivitySeconds[viewDateStr] || {}).filter(([_, s]) => (Number(s) || 0) > 0).length > 0 ? (
                         Object.entries(allActivitySeconds[viewDateStr] || {}).map(([act, s]) => {
@@ -1507,26 +1620,26 @@ export default function TimerPage() {
                           const m = Math.floor(totalSec / 60);
                           const sec = totalSec % 60;
                           return (
-                            <div key={act} className="bg-[#2B0C12] px-2.5 py-1 rounded border border-[#BB8632]/30 text-xs">
-                              <span className="text-[#BB8632] font-bold">{act}:</span> {m}分({sec}秒)
+                            <div key={act} className="bg-[#F8EFE0] px-2.5 py-1 rounded border border-[#C59B43] text-xs text-[#2A1714]">
+                              <span className="text-[#6B141E] font-bold">{act}:</span> {m}分({sec}秒)
                             </div>
                           );
                         })
                       ) : (
-                        <span className="text-xs text-[#F3ECD8]/50 italic">この日の集中記録はありません</span>
+                        <span className="text-xs text-[#6E5848] italic">この日の集中記録はありません</span>
                       )}
                     </div>
                   </div>
                 </div>
 
-                {/* 日・週・月 積み上げ棒グラフ（テーマカラー） */}
-                <div className="lg:col-span-7 bg-[#23090E] p-3.5 rounded-xl border border-[#BB8632]/30 flex flex-col gap-3">
-                  <div className="flex items-center justify-between border-b border-[#BB8632]/40 pb-2">
-                    <span className="text-xs font-bold text-[#BB8632] tracking-wider">学習推移（積み上げ棒グラフ）</span>
-                    <span className="text-[11px] text-[#F3ECD8]/80 font-bold">合計：{formatHoursMinutes(chartData.totalRangeSec)}</span>
+                {/* 日・週・月 積み上げ棒グラフ（羊皮紙＆深紅テーマ） */}
+                <div className="lg:col-span-7 bg-[#F8EFE0]/85 p-3.5 rounded-xl border border-[#C59B43]/65 flex flex-col gap-3">
+                  <div className="flex items-center justify-between border-b border-[#C59B43]/65 pb-2">
+                    <span className="text-xs font-bold text-[#6B141E] tracking-wider">学習推移（積み上げ棒グラフ）</span>
+                    <span className="text-[11px] text-[#2A1714] font-bold">合計：{formatHoursMinutes(chartData.totalRangeSec)}</span>
                   </div>
 
-                  <div className="grid grid-cols-3 rounded-lg overflow-hidden border border-[#BB8632]/60 bg-[#3B1218]">
+                  <div className="grid grid-cols-3 rounded-lg overflow-hidden border border-[#C59B43] bg-[#EAD8B7]">
                     {(
                       [
                         { id: 'day', label: '日' },
@@ -1543,8 +1656,8 @@ export default function TimerPage() {
                         }}
                         className={`py-1.5 text-xs font-bold transition cursor-pointer ${
                           chartSpan === tab.id
-                            ? 'bg-[#BB8632] text-[#1A070B]'
-                            : 'text-[#F3ECD8]/85 hover:bg-white/10'
+                            ? 'bg-[#6B141E] text-[#F8EFE0]'
+                            : 'text-[#2A1714] hover:bg-[#C59B43]/25'
                         }`}
                       >
                         {tab.label}
@@ -1557,17 +1670,17 @@ export default function TimerPage() {
                       <button
                         type="button"
                         onClick={() => setChartOffset((o) => o - 1)}
-                        className="px-2 py-1 rounded bg-[#3B1218] border border-[#BB8632]/40 text-[#BB8632] hover:bg-[#BB8632] hover:text-[#1A070B] cursor-pointer"
+                        className="px-2 py-1 rounded bg-[#EAD8B7] border border-[#C59B43] text-[#6B141E] hover:bg-[#6B141E] hover:text-[#F8EFE0] cursor-pointer font-bold"
                       >
                         ‹
                       </button>
-                      <span className="text-[11px] text-[#F3ECD8] font-semibold">
+                      <span className="text-[11px] text-[#2A1714] font-semibold">
                         {chartData.rangeLabel}
                       </span>
                       <button
                         type="button"
                         onClick={() => setChartOffset((o) => o + 1)}
-                        className="px-2 py-1 rounded bg-[#3B1218] border border-[#BB8632]/40 text-[#BB8632] hover:bg-[#BB8632] hover:text-[#1A070B] cursor-pointer"
+                        className="px-2 py-1 rounded bg-[#EAD8B7] border border-[#C59B43] text-[#6B141E] hover:bg-[#6B141E] hover:text-[#F8EFE0] cursor-pointer font-bold"
                       >
                         ›
                       </button>
@@ -1576,7 +1689,7 @@ export default function TimerPage() {
                     <select
                       value={chartActivityFilter}
                       onChange={(e) => setChartActivityFilter(e.target.value)}
-                      className="px-2.5 py-1 rounded bg-[#3B1218] border border-[#BB8632]/50 text-xs text-[#F3ECD8] outline-none cursor-pointer"
+                      className="px-2.5 py-1 rounded bg-[#EFE2CA] border border-[#C59B43] text-xs text-[#2A1714] outline-none cursor-pointer"
                     >
                       <option value="ALL">すべての内容</option>
                       {ACTIVITY_LIST.map((act) => (
@@ -1585,9 +1698,9 @@ export default function TimerPage() {
                     </select>
                   </div>
 
-                  <div className="rounded-xl bg-[#1C070B] text-[#F3ECD8] p-3 border border-[#BB8632]/55 overflow-x-auto">
+                  <div className="rounded-xl bg-[#FDF8EE] text-[#2A1714] p-3 border border-[#C59B43] overflow-x-auto">
                     <div
-                      className={`h-52 flex items-end pt-6 pb-2 px-1 border-b border-[#BB8632]/25 relative ${
+                      className={`h-52 flex items-end pt-6 pb-2 px-1 border-b border-[#C59B43]/50 relative ${
                         chartSpan === 'day'
                           ? 'min-w-[680px] gap-1'
                           : chartSpan === 'month'
@@ -1607,13 +1720,13 @@ export default function TimerPage() {
                             title={`${bar.bottomLabel}${bar.subLabel || ''}: ${bar.topLabel}`}
                           >
                             {chartSpan === 'week' && bar.totalSeconds > 0 && (
-                              <span className="text-[9px] sm:text-[10px] font-bold text-[#E6C378] leading-tight text-center mb-1 whitespace-nowrap">
+                              <span className="text-[9px] sm:text-[10px] font-bold text-[#6B141E] leading-tight text-center mb-1 whitespace-nowrap">
                                 {bar.topLabel}
                               </span>
                             )}
 
                             <div
-                              className="w-full max-w-[38px] rounded-t-sm overflow-hidden flex flex-col-reverse transition-all duration-300 border-t border-[#BB8632]/40"
+                              className="w-full max-w-[38px] rounded-t-sm overflow-hidden flex flex-col-reverse transition-all duration-300"
                               style={{ height: `${heightPct}%` }}
                             >
                               {bar.segments.map((seg) => {
@@ -1647,19 +1760,19 @@ export default function TimerPage() {
                     >
                       {chartData.bars.map((bar) => (
                         <div key={bar.key} className="flex-1 text-center min-w-0 leading-tight">
-                          <div className="text-[10px] font-bold text-[#F3ECD8]/90 truncate">{bar.bottomLabel}</div>
+                          <div className="text-[10px] font-bold text-[#2A1714] truncate">{bar.bottomLabel}</div>
                           {bar.subLabel && (
-                            <div className="text-[9px] text-[#BB8632]">{bar.subLabel}</div>
+                            <div className="text-[9px] text-[#6B141E]">{bar.subLabel}</div>
                           )}
                         </div>
                       ))}
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-center gap-3 mt-3 pt-2 border-t border-[#BB8632]/20 text-[10px] text-[#F3ECD8]/85">
+                    <div className="flex flex-wrap items-center justify-center gap-3 mt-3 pt-2 border-t border-[#C59B43]/35 text-[10px] text-[#4A362A]">
                       {ACTIVITY_LIST.map((act) => (
                         <span key={act} className="flex items-center gap-1 font-semibold">
                           <span
-                            className="w-2.5 h-2.5 rounded-xs inline-block border border-[#F3ECD8]/25"
+                            className="w-2.5 h-2.5 rounded-xs inline-block"
                             style={{ backgroundColor: ACTIVITY_COLORS[act] }}
                           />
                           {act}
@@ -1670,14 +1783,14 @@ export default function TimerPage() {
                 </div>
               </div>
 
-              <div className="mt-4 bg-[#23090E] p-3.5 rounded-xl border border-[#BB8632]/30 flex flex-col sm:flex-row justify-between items-center gap-3">
+              <div className="mt-4 bg-[#F8EFE0]/85 p-3.5 rounded-xl border border-[#C59B43]/65 flex flex-col sm:flex-row justify-between items-center gap-3">
                 <div className="w-full sm:w-3/4">
-                  <p className="text-[10px] text-[#BB8632] tracking-widest mb-1 font-bold">IMPRESSION / この日の振り返り</p>
+                  <p className="text-[10px] text-[#6B141E] tracking-widest mb-1 font-bold">IMPRESSION / この日の振り返り</p>
                   <input
                     type="text"
                     value={allImpressions[viewDateStr] || ''}
                     onChange={(e) => updateImpression(e.target.value)}
-                    className="w-full bg-[#3B1218] px-3 py-2 rounded border border-[#BB8632]/40 text-xs text-[#F3ECD8] outline-none"
+                    className="w-full bg-[#EFE2CA] px-3 py-2 rounded border border-[#C59B43] text-xs text-[#2A1714] outline-none placeholder-[#8C7563]"
                     placeholder="この日の感想や反省を自由に入力してください..."
                   />
                 </div>
@@ -1688,7 +1801,7 @@ export default function TimerPage() {
                       key={star}
                       onClick={() => updateRating(star)}
                       type="button"
-                      className={`text-2xl cursor-pointer transition ${star <= (allRatings[viewDateStr] || 0) ? 'text-[#BB8632]' : 'text-white/20'}`}
+                      className={`text-2xl cursor-pointer transition ${star <= (allRatings[viewDateStr] || 0) ? 'text-[#6B141E]' : 'text-[#C59B43]/35'}`}
                     >
                       ★
                     </button>
