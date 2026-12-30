@@ -173,6 +173,28 @@ const BELL_HOURS = [9, 12, 15, 18, 21, 0];
 
 const NOCTO_COIN_IMAGE = '/nocto-coin.png';
 
+function NoctoBadge({
+  amount,
+  sizeClass = 'w-5 h-5',
+  textClass = 'text-xs font-bold text-[#E6C378] tabular-nums leading-none',
+}: {
+  amount: number;
+  sizeClass?: string;
+  textClass?: string;
+}) {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <img
+        src={NOCTO_COIN_IMAGE}
+        alt="ノクト貨幣"
+        className={`${sizeClass} object-contain select-none pointer-events-none shrink-0`}
+        style={{ filter: 'drop-shadow(0 0 6px rgba(230, 195, 120, 0.55))' }}
+      />
+      <span className={textClass}>ℕ {amount.toLocaleString()}</span>
+    </span>
+  );
+}
+
 const getJrLineByLocation = (locName: string): string => {
   if (locName.includes('埼玉県')) return 'JR京浜東北線・宇都宮線・高崎線・埼京線';
   if (locName.includes('東京都')) return 'JR山手線・中央線・京浜東北線';
@@ -1129,18 +1151,10 @@ export default function Home() {
           <button
             type="button"
             onClick={() => setIsShopOpen(true)}
-            className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#2B0C12]/90 hover:bg-[#3B1218] border border-[#BB8632]/70 hover:border-[#E6C378] shadow-lg transition cursor-pointer"
+            className="flex items-center px-2.5 py-1 rounded-lg bg-[#2B0C12]/90 hover:bg-[#3B1218] border border-[#BB8632]/70 hover:border-[#E6C378] shadow-lg transition cursor-pointer"
             title="タップしてショップを開く"
           >
-            <img
-              src={NOCTO_COIN_IMAGE}
-              alt="ノクト貨幣"
-              className="w-5 h-5 object-contain select-none pointer-events-none"
-              style={{ filter: 'drop-shadow(0 0 6px rgba(230, 195, 120, 0.55))' }}
-            />
-            <span className="text-xs font-bold text-[#E6C378] tabular-nums leading-none">
-              ℕ {noctoTotal.toLocaleString()}
-            </span>
+            <NoctoBadge amount={noctoTotal} />
           </button>
         </div>
 
@@ -1181,9 +1195,7 @@ export default function Home() {
 
               <div className="flex items-center justify-between mb-4 px-3.5 py-2.5 rounded-xl bg-[#2B0C12] border border-[#BB8632]/50">
                 <span className="text-xs text-[#F3ECD8]/80">現在の所持ノクト</span>
-                <span className="text-sm font-extrabold text-[#E6C378] tabular-nums">
-                  ℕ {noctoTotal.toLocaleString()}
-                </span>
+                <NoctoBadge amount={noctoTotal} textClass="text-sm font-extrabold text-[#E6C378] tabular-nums leading-none" />
               </div>
 
               <div className="space-y-2.5">
@@ -1203,9 +1215,9 @@ export default function Home() {
                     >
                       <div>
                         <p className="text-sm font-bold tracking-wider text-[#F3ECD8]">{displayName}</p>
-                        <p className="text-xs font-semibold text-[#E6C378] tabular-nums mt-0.5">
-                          ℕ {item.price.toLocaleString()}
-                        </p>
+                        <div className="mt-1">
+                          <NoctoBadge amount={item.price} sizeClass="w-4 h-4" />
+                        </div>
                       </div>
 
                       {isReached ? (
