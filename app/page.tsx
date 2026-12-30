@@ -156,6 +156,8 @@ const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
 // 🔔 鐘が鳴る時刻（9時・12時・15時・18時・21時・24時=0時）
 const BELL_HOURS = [9, 12, 15, 18, 21, 0];
 
+const NOCTO_COIN_IMAGE = '/nocto-coin.png';
+
 const getJrLineByLocation = (locName: string): string => {
   if (locName.includes('埼玉県')) return 'JR京浜東北線・宇都宮線・高崎線・埼京線';
   if (locName.includes('東京都')) return 'JR山手線・中央線・京浜東北線';
@@ -463,6 +465,7 @@ export default function Home() {
   const [seasonalBGM, setSeasonalBGM] = useState<SeasonalBGMData>(DEFAULT_SEASONAL_BGM);
 
   const [totalWorkSeconds, setTotalWorkSeconds] = useState<number>(0);
+  const [noctoTotal, setNoctoTotal] = useState<number>(0);
   const [isFemalePeerage, setIsFemalePeerage] = useState<boolean>(true);
   const [isPeerageModalOpen, setIsPeerageModalOpen] = useState<boolean>(false);
 
@@ -548,6 +551,9 @@ export default function Home() {
       }
 
       setTotalWorkSeconds(maxSeconds);
+
+      const noctoRaw = localStorage.getItem('butler_nocto_total');
+      setNoctoTotal(noctoRaw && !isNaN(Number(noctoRaw)) ? Number(noctoRaw) : 0);
     };
 
     syncWorkSeconds();
@@ -1026,14 +1032,33 @@ export default function Home() {
         <div className="absolute inset-0 bg-black/40 backdrop-blur-[1px] pointer-events-none" />
         <div className={`fixed inset-0 bg-black z-50 pointer-events-none transition-opacity duration-500 ${isTransitioning ? 'opacity-100' : 'opacity-0'}`} />
 
-        {/* 左上 爵位バッジ */}
-        <div onClick={(e) => e.stopPropagation()} className="fixed top-3 left-3 z-20 cursor-default">
-          <button onClick={() => setIsPeerageModalOpen(true)} className="px-2.5 py-1 rounded-lg bg-[#2B0C12]/90 border border-[#BB8632]/70 shadow-lg hover:border-[#BB8632] transition-all text-left flex flex-col group cursor-pointer" title="タップして全爵位と進捗を確認">
+        {/* 左上 爵位バッジ ＋ ノクト表示 */}
+        <div onClick={(e) => e.stopPropagation()} className="fixed top-3 left-3 z-20 flex items-center gap-1.5 cursor-default">
+          <button
+            onClick={() => setIsPeerageModalOpen(true)}
+            className="px-2.5 py-1 rounded-lg bg-[#2B0C12]/90 border border-[#BB8632]/70 shadow-lg hover:border-[#BB8632] transition-all text-left flex flex-col group cursor-pointer"
+            title="タップして全爵位と進捗を確認"
+          >
             <span className="text-[9px] tracking-widest text-[#BB8632] uppercase">PEERAGE</span>
             <span className="text-xs font-bold tracking-wide text-[#F3ECD8] group-hover:text-[#BB8632] transition-colors leading-tight">
               {isFemalePeerage ? currentRank.nameFemale : currentRank.nameMale}
             </span>
           </button>
+
+          <div
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#2B0C12]/90 border border-[#BB8632]/70 shadow-lg"
+            title="累計ノクト"
+          >
+            <img
+              src={NOCTO_COIN_IMAGE}
+              alt="ノクト貨幣"
+              className="w-5 h-5 object-contain select-none pointer-events-none"
+              style={{ filter: 'drop-shadow(0 0 6px rgba(230, 195, 120, 0.55))' }}
+            />
+            <span className="text-xs font-bold text-[#E6C378] tabular-nums leading-none">
+              ℕ {noctoTotal}
+            </span>
+          </div>
         </div>
 
         {/* 右上 設定ボタン */}
