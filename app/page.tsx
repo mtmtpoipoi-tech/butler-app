@@ -195,7 +195,22 @@ function NoctoBadge({
   );
 }
 
-// 🕰️ ゴシック調アナログ時計（枠幅 w-[216px] 内に収まるサイズ）
+const RETRO_NUMBERS = [
+  { label: '12', angle: 0 },
+  { label: '1', angle: 30 },
+  { label: '2', angle: 60 },
+  { label: '3', angle: 90 },
+  { label: '4', angle: 120 },
+  { label: '5', angle: 150 },
+  { label: '6', angle: 180 },
+  { label: '7', angle: 210 },
+  { label: '8', angle: 240 },
+  { label: '9', angle: 270 },
+  { label: '10', angle: 300 },
+  { label: '11', angle: 330 },
+];
+
+// 🕰️ レトロな振り子時計風の文字盤と装飾針（枠幅 w-[216px] 内に収まるサイズ）
 function AnalogClock({ now }: { now: Date }) {
   const seconds = now.getSeconds() + now.getMilliseconds() / 1000;
   const minutes = now.getMinutes() + seconds / 60;
@@ -205,42 +220,53 @@ function AnalogClock({ now }: { now: Date }) {
   const minuteAngle = minutes * 6;
   const hourAngle = hours * 30;
 
-  const ticks = Array.from({ length: 12 }, (_, i) => i);
+  const minuteTicks = Array.from({ length: 60 }, (_, i) => i);
 
   return (
     <div className="w-full flex items-center justify-center py-0.5">
       <svg
-        viewBox="0 0 120 120"
-        className="w-[104px] h-[104px] drop-shadow-[0_2px_6px_rgba(0,0,0,0.85)]"
-        aria-label="アナログ時計"
+        viewBox="0 0 160 160"
+        className="w-[144px] h-[144px] drop-shadow-[0_3px_8px_rgba(0,0,0,0.85)]"
+        aria-label="レトロなアナログ時計"
       >
-        <circle
-          cx="60"
-          cy="60"
-          r="55"
-          fill="rgba(26, 7, 11, 0.85)"
-          stroke="#BB8632"
-          strokeWidth="2"
-        />
-        <circle
-          cx="60"
-          cy="60"
-          r="49"
-          fill="none"
-          stroke="rgba(187, 134, 50, 0.4)"
-          strokeWidth="0.8"
-          strokeDasharray="2 3"
-        />
+        <defs>
+          <radialGradient id="retroDialGrad" cx="50%" cy="45%" r="55%">
+            <stop offset="0%" stopColor="#FBF4D9" />
+            <stop offset="75%" stopColor="#EFE3BE" />
+            <stop offset="100%" stopColor="#DFCE9E" />
+          </radialGradient>
+          <linearGradient id="woodBezelGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#8C5327" />
+            <stop offset="48%" stopColor="#5C3214" />
+            <stop offset="100%" stopColor="#3B1E0B" />
+          </linearGradient>
+          <radialGradient id="brassHoleGrad" cx="35%" cy="35%" r="65%">
+            <stop offset="0%" stopColor="#F2D78B" />
+            <stop offset="65%" stopColor="#B8832E" />
+            <stop offset="100%" stopColor="#6B4712" />
+          </radialGradient>
+        </defs>
 
-        {ticks.map((i) => {
-          const isMajor = i % 3 === 0;
-          const angleRad = ((i * 30 - 90) * Math.PI) / 180;
-          const rOuter = 47;
-          const rInner = isMajor ? 39 : 42.5;
-          const x1 = 60 + rInner * Math.cos(angleRad);
-          const y1 = 60 + rInner * Math.sin(angleRad);
-          const x2 = 60 + rOuter * Math.cos(angleRad);
-          const y2 = 60 + rOuter * Math.sin(angleRad);
+        {/* 木枠ベゼル */}
+        <circle cx="80" cy="80" r="77" fill="url(#woodBezelGrad)" stroke="#C6923A" strokeWidth="1.6" />
+        <circle cx="80" cy="80" r="71.5" fill="none" stroke="#2D1507" strokeWidth="2.2" />
+
+        {/* アイボリー文字盤 */}
+        <circle cx="80" cy="80" r="69" fill="url(#retroDialGrad)" stroke="#5A4528" strokeWidth="1.2" />
+
+        {/* 外周の分目盛りトラック */}
+        <circle cx="80" cy="80" r="64.5" fill="none" stroke="#3D3122" strokeWidth="0.7" />
+        <circle cx="80" cy="80" r="59.5" fill="none" stroke="#3D3122" strokeWidth="0.6" />
+
+        {minuteTicks.map((i) => {
+          const isHour = i % 5 === 0;
+          const angleRad = ((i * 6 - 90) * Math.PI) / 180;
+          const rOuter = 64.5;
+          const rInner = isHour ? 58.2 : 61.2;
+          const x1 = 80 + rInner * Math.cos(angleRad);
+          const y1 = 80 + rInner * Math.sin(angleRad);
+          const x2 = 80 + rOuter * Math.cos(angleRad);
+          const y2 = 80 + rOuter * Math.sin(angleRad);
           return (
             <line
               key={i}
@@ -248,50 +274,100 @@ function AnalogClock({ now }: { now: Date }) {
               y1={y1}
               x2={x2}
               y2={y2}
-              stroke={isMajor ? '#E6C378' : '#BB8632'}
-              strokeWidth={isMajor ? '2' : '1'}
-              strokeLinecap="round"
+              stroke="#241E18"
+              strokeWidth={isHour ? '1.6' : '0.75'}
             />
           );
         })}
 
-        {/* 時針 */}
-        <line
-          x1="60"
-          y1="60"
-          x2="60"
-          y2="34"
-          stroke="#F3ECD8"
-          strokeWidth="3.2"
-          strokeLinecap="round"
-          transform={`rotate(${hourAngle} 60 60)`}
-        />
+        {/* 1〜12のレトロ数字 */}
+        {RETRO_NUMBERS.map(({ label, angle }) => {
+          const rad = ((angle - 90) * Math.PI) / 180;
+          const radius = 48.5;
+          const x = 80 + radius * Math.cos(rad);
+          const y = 80 + radius * Math.sin(rad);
+          return (
+            <text
+              key={label}
+              x={x}
+              y={y}
+              textAnchor="middle"
+              dominantBaseline="central"
+              fill="#1E1B18"
+              fontSize="14.5"
+              fontWeight="700"
+              style={{ fontFamily: "'Cinzel', 'Shippori Mincho', Georgia, serif" }}
+            >
+              {label}
+            </text>
+          );
+        })}
 
-        {/* 分針 */}
-        <line
-          x1="60"
-          y1="60"
-          x2="60"
-          y2="20"
-          stroke="#E6C378"
-          strokeWidth="2.1"
-          strokeLinecap="round"
-          transform={`rotate(${minuteAngle} 60 60)`}
-        />
+        {/* ゼンマイ穴風の二重丸（4時・8時方向） */}
+        <g>
+          <circle cx="57" cy="96.5" r="3.4" fill="url(#brassHoleGrad)" stroke="#3B2B16" strokeWidth="0.9" />
+          <circle cx="57" cy="96.5" r="1.2" fill="#2A1D0E" />
+          <circle cx="103" cy="96.5" r="3.4" fill="url(#brassHoleGrad)" stroke="#3B2B16" strokeWidth="0.9" />
+          <circle cx="103" cy="96.5" r="1.2" fill="#2A1D0E" />
+        </g>
+
+        {/* 中央上部の筆記体ロゴ風装飾 */}
+        <text
+          x="80"
+          y="58.5"
+          textAnchor="middle"
+          fill="#2E261E"
+          fontSize="7.2"
+          fontStyle="italic"
+          style={{ fontFamily: "'Cinzel', Georgia, serif" }}
+        >
+          Clockad
+        </text>
+        <text
+          x="80"
+          y="108.5"
+          textAnchor="middle"
+          fill="#5B4D3B"
+          fontSize="4.6"
+          letterSpacing="0.8"
+          style={{ fontFamily: "'Cinzel', sans-serif" }}
+        >
+          COUNTRY TIME
+        </text>
+
+        {/* 時針（装飾スペード/ブレゲ風） */}
+        <g transform={`rotate(${hourAngle} 80 80)`}>
+          <path
+            d="M78.1 88 L78.6 54.5 C76.4 53.3 75.8 50.2 77.6 47.8 C78.8 46.2 79.5 44.5 80 42.5 C80.5 44.5 81.2 46.2 82.4 47.8 C84.2 50.2 83.6 53.3 81.4 54.5 L81.9 88 Z"
+            fill="#1B191B"
+            stroke="#0F0E10"
+            strokeWidth="0.6"
+            strokeLinejoin="round"
+          />
+          <circle cx="80" cy="50.5" r="1.4" fill="#EFE3BE" />
+        </g>
+
+        {/* 分針（細身の装飾針） */}
+        <g transform={`rotate(${minuteAngle} 80 80)`}>
+          <path
+            d="M78.7 91 L79.1 33.5 C77.3 32.3 77.1 29.8 78.6 27.6 C79.4 26.4 79.8 25 80 23.2 C80.2 25 80.6 26.4 81.4 27.6 C82.9 29.8 82.7 32.3 80.9 33.5 L81.3 91 Z"
+            fill="#1B191B"
+            stroke="#0F0E10"
+            strokeWidth="0.5"
+            strokeLinejoin="round"
+          />
+          <circle cx="80" cy="30.6" r="1.15" fill="#EFE3BE" />
+        </g>
 
         {/* 秒針 */}
-        <line
-          x1="60"
-          y1="68"
-          x2="60"
-          y2="15"
-          stroke="#D45D5D"
-          strokeWidth="1.15"
-          strokeLinecap="round"
-          transform={`rotate(${secondAngle} 60 60)`}
-        />
+        <g transform={`rotate(${secondAngle} 80 80)`}>
+          <line x1="80" y1="94" x2="80" y2="21" stroke="#8C2626" strokeWidth="0.95" strokeLinecap="round" />
+          <circle cx="80" cy="88" r="2.2" fill="#8C2626" />
+        </g>
 
-        <circle cx="60" cy="60" r="3.5" fill="#BB8632" stroke="#1A070B" strokeWidth="1" />
+        {/* 中心ナット */}
+        <circle cx="80" cy="80" r="4.6" fill="#2A241E" stroke="#C6923A" strokeWidth="1" />
+        <circle cx="80" cy="80" r="1.8" fill="#E6C378" />
       </svg>
     </div>
   );
