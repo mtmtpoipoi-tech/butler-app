@@ -172,6 +172,7 @@ const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
 const BELL_HOURS = [9, 12, 15, 18, 21, 0];
 
 const NOCTO_COIN_IMAGE = '/nocto-coin.png';
+const DAILY_LOGIN_BONUS_NOCTO = 10;
 
 function NoctoBadge({
   amount,
@@ -690,6 +691,10 @@ export default function Home() {
   const [isShopOpen, setIsShopOpen] = useState<boolean>(false);
   const [purchasedPeerages, setPurchasedPeerages] = useState<string[]>([]);
 
+  // 🎁 ログインボーナス獲得通知
+  const [showLoginBonusToast, setShowLoginBonusToast] = useState<boolean>(false);
+  const [isLoginBonusVisible, setIsLoginBonusVisible] = useState<boolean>(false);
+
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   // ✨ 邸宅に入って5秒後に初期挨拶がフワッと消えるタイマー
@@ -706,6 +711,37 @@ export default function Home() {
 
     return () => {
       clearTimeout(fadeTimer);
+      clearTimeout(unmountTimer);
+    };
+  }, [showNameModal]);
+
+  // 🎁 1日1回 ログインボーナス（10ノクト）付与
+  useEffect(() => {
+    if (showNameModal) return;
+
+    const now = new Date();
+    const todayKey = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
+    const lastBonusDate = localStorage.getItem('butler_last_login_bonus_date');
+
+    if (lastBonusDate === todayKey) return;
+
+    const currentRaw = localStorage.getItem('butler_nocto_total');
+    const currentTotal = currentRaw && !isNaN(Number(currentRaw)) ? Number(currentRaw) : 0;
+    const nextTotal = currentTotal + DAILY_LOGIN_BONUS_NOCTO;
+
+    localStorage.setItem('butler_last_login_bonus_date', todayKey);
+    localStorage.setItem('butler_nocto_total', String(nextTotal));
+    setNoctoTotal(nextTotal);
+    window.dispatchEvent(new CustomEvent('butler-nocto-updated', { detail: { total: nextTotal } }));
+
+    setShowLoginBonusToast(true);
+    const showTimer = setTimeout(() => setIsLoginBonusVisible(true), 60);
+    const hideTimer = setTimeout(() => setIsLoginBonusVisible(false), 4000);
+    const unmountTimer = setTimeout(() => setShowLoginBonusToast(false), 4600);
+
+    return () => {
+      clearTimeout(showTimer);
+      clearTimeout(hideTimer);
       clearTimeout(unmountTimer);
     };
   }, [showNameModal]);
@@ -1326,6 +1362,29 @@ export default function Home() {
       >
         <div className="absolute inset-0 bg-black/40 backdrop-blur-[1px] pointer-events-none" />
         <div className={`fixed inset-0 bg-black z-50 pointer-events-none transition-opacity duration-500 ${isTransitioning ? 'opacity-100' : 'opacity-0'}`} />
+
+        {/* 🎁 ログインボーナス獲得通知 */}
+        {showLoginBonusToast && (
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className={`fixed top-16 left-1/2 -translate-x-1/2 z-50 transition-all duration-500 ${
+              isLoginBonusVisible ? 'opacity-100 translate-y-0 scale-100' : 'opacity-0 -translate-y-2 scale-95 pointer-events-none'
+            }`}
+          >
+            <div className="flex items-center gap-2.5 px-4 py-2 rounded-xl bg-[#2B0C12]/95 border border-[#E6C378] shadow-[0_8px_24px_rgba(0,0,0,0.85)]">
+              <img
+                src={NOCTO_COIN_IMAGE}
+                alt="ノクト貨幣"
+                className="w-6 h-6 object-contain select-none pointer-events-none shrink-0"
+                style={{ filter: 'drop-shadow(0 0 8px rgba(230, 195, 120, 0.7))' }}
+              />
+              <div className="leading-tight">
+                <p className="text-[10px] tracking-widest text-[#BB8632] font-bold">ログインボーナス獲得</p>
+                <p className="text-sm font-extrabold text-[#E6C378] tabular-nums">+ℕ {DAILY_LOGIN_BONUS_NOCTO}</p>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* 左上 爵位バッジ（上にノクトを下に縦並び・ノクトタップでショップ） */}
         <div onClick={(e) => e.stopPropagation()} className="fixed top-3 left-3 z-20 flex flex-col items-start gap-1.5 cursor-default">
