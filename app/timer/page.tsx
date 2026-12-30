@@ -88,7 +88,6 @@ function NoctoCoinArtwork({
   className = '',
 }: {
   size?: number;
-  blendWithTheme?: boolean;
   className?: string;
 }) {
   return (
@@ -1033,15 +1032,15 @@ export default function TimerPage() {
               <span className="sparkle-star absolute bottom-20 right-9 text-base text-[#F5D78E]" style={{ animationDelay: '1.05s' }}>✧</span>
 
               <div className="flex justify-center mb-3">
-                <NoctoCoinArtwork size={108} blendWithTheme className="nocto-coin-anim" />
+                <NoctoCoinArtwork size={108} className="nocto-coin-anim" />
               </div>
 
               <p className="text-[11px] tracking-[0.2em] text-[#E6C378] font-bold mb-1">NOCTO REWARD</p>
               <p className="text-lg font-extrabold tracking-wider text-[#F3ECD8]">
                 {rewardPopup.amount}ノクト獲得しました
               </p>
-              <p className="text-xs text-[#F3ECD8]/75 mt-1">
-                累計：{noctoTotal} ノクト
+              <p className="text-xs text-[#F3ECD8]/75 mt-1 tabular-nums">
+                累計：ℕ {noctoTotal}
               </p>
 
               <button
@@ -1067,8 +1066,8 @@ export default function TimerPage() {
                 ← お部屋へ
               </a>
               <div className="flex items-center gap-1.5 bg-[#3B1218]/90 px-2.5 py-1 rounded-lg border border-[#BB8632]/50">
-                <NoctoCoinArtwork size={18} blendWithTheme />
-                <span className="text-[11px] font-bold text-[#E6C378]">{noctoTotal} ノクト</span>
+                <NoctoCoinArtwork size={18} />
+                <span className="text-[11px] font-bold text-[#E6C378] tabular-nums">ℕ {noctoTotal}</span>
               </div>
             </div>
 
@@ -1107,8 +1106,8 @@ export default function TimerPage() {
                   ☰
                 </button>
                 <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/45 border border-[#E6C378]/45 backdrop-blur-md shadow-lg">
-                  <NoctoCoinArtwork size={20} blendWithTheme />
-                  <span className="text-xs font-bold text-[#E6C378] tabular-nums">{noctoTotal} ノクト</span>
+                  <NoctoCoinArtwork size={20} />
+                  <span className="text-xs font-bold text-[#E6C378] tabular-nums">ℕ {noctoTotal}</span>
                 </div>
               </div>
 
@@ -1379,8 +1378,8 @@ export default function TimerPage() {
                       : 'bg-[#3B1218]/90 border border-[#BB8632]/60'
                   }`}
                 >
-                  <NoctoCoinArtwork size={18} blendWithTheme />
-                  <span className="text-[11px] font-bold text-[#E6C378] tabular-nums">{noctoTotal} ノクト</span>
+                  <NoctoCoinArtwork size={18} />
+                  <span className="text-[11px] font-bold text-[#E6C378] tabular-nums">ℕ {noctoTotal}</span>
                 </div>
                 <button
                   onClick={() => setIsScheduleModalOpen(true)}
