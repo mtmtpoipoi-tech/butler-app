@@ -90,6 +90,49 @@ function persistNoctoTotal(nextTotal: number) {
   window.dispatchEvent(new CustomEvent('butler-nocto-updated', { detail: { total: safeTotal } }));
 }
 
+function computeHistoricalMaxSeconds(allActivitySecondsObj: Record<string, Record<string, number>>): number {
+  let maxSeconds = 0;
+
+  const lifetime = Number(localStorage.getItem('butler_lifetime_seconds') || '0');
+  if (!isNaN(lifetime) && lifetime > maxSeconds) {
+    maxSeconds = lifetime;
+  }
+
+  const masterJson = localStorage.getItem('butler_master_activity_seconds');
+  if (masterJson) {
+    try {
+      const parsed = JSON.parse(masterJson);
+      let sum = 0;
+      for (const k in parsed) {
+        if (typeof parsed[k] === 'number') sum += parsed[k];
+      }
+      if (sum > maxSeconds) maxSeconds = sum;
+    } catch {}
+  }
+
+  let allDaysSum = 0;
+  for (const dayKey in allActivitySecondsObj) {
+    const dayObj = allActivitySecondsObj[dayKey];
+    if (dayObj && typeof dayObj === 'object') {
+      for (const actKey in dayObj) {
+        const val = Number(dayObj[actKey]);
+        if (!isNaN(val) && val > 0) allDaysSum += val;
+      }
+    }
+  }
+  if (allDaysSum > maxSeconds) maxSeconds = allDaysSum;
+
+  const candidateKeys = ['totalWorkSeconds', 'butler_total_work_seconds', 'timerSeconds'];
+  for (const key of candidateKeys) {
+    const val = Number(localStorage.getItem(key) || '0');
+    if (!isNaN(val) && val > maxSeconds) {
+      maxSeconds = val;
+    }
+  }
+
+  return Math.max(0, Math.floor(maxSeconds));
+}
+
 function NoctoCoinArtwork({
   size = 96,
   className = '',
@@ -192,7 +235,7 @@ export default function TimerPage() {
   const pickerRef = useRef<HTMLDivElement | null>(null);
   const scrollTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const isProgrammaticScrollRef = useRef<boolean>(false);
-  const noctoProgressSecondsRef = useRef<number>(0);
+  const claimedUnitsRef = useRef<number>(0);
 
   const dragStateRef = useRef<{ active: boolean; startX: number; startY: number; originX: number; originY: number }>({
     active: false,
@@ -239,23 +282,25 @@ export default function TimerPage() {
     }, 320);
   };
 
-  // 60分経過ごとの未受取ノクトを蓄積し、画面中央ポップアップを出す
-  const accumulateNoctoByElapsedSeconds = useCallback((addedSec: number) => {
-    if (addedSec <= 0) return;
+  // 累計作業秒数から60分単位の未付与分を検出し、未受取ノクトへ加算
+  const syncNoctoFromTotalWorkSeconds = useCallback((totalWorkSec: number, showPopupIfAdded = true) => {
+    const safeSec = Math.max(0, Math.floor(totalWorkSec));
+    const totalUnitsEarned = Math.floor(safeSec / NOCTO_UNIT_SECONDS);
+    const alreadyAccountedUnits = claimedUnitsRef.current;
 
-    const nextProgress = noctoProgressSecondsRef.current + addedSec;
-    const units = Math.floor(nextProgress / NOCTO_UNIT_SECONDS);
-    const remainder = nextProgress % NOCTO_UNIT_SECONDS;
+    if (totalUnitsEarned > alreadyAccountedUnits) {
+      const newUnits = totalUnitsEarned - alreadyAccountedUnits;
+      const earnedNocto = newUnits * NOCTO_PER_UNIT;
 
-    noctoProgressSecondsRef.current = remainder;
-    localStorage.setItem('butler_nocto_progress_seconds', String(remainder));
+      claimedUnitsRef.current = totalUnitsEarned;
+      localStorage.setItem('butler_nocto_claimed_units', String(totalUnitsEarned));
 
-    if (units > 0) {
-      const earned = units * NOCTO_PER_UNIT;
       setPendingNocto((prevPending) => {
-        const nextPending = prevPending + earned;
+        const nextPending = prevPending + earnedNocto;
         localStorage.setItem('butler_nocto_pending', String(nextPending));
-        setRewardPopup({ amount: nextPending, id: Date.now() });
+        if (showPopupIfAdded && nextPending > 0) {
+          setRewardPopup({ amount: nextPending, id: Date.now() });
+        }
         return nextPending;
       });
     }
@@ -347,7 +392,8 @@ export default function TimerPage() {
         return val ? JSON.parse(val) : {};
       };
 
-      setAllActivitySeconds(loadSafe('butler_all_activity_seconds'));
+      const loadedSeconds: Record<string, Record<string, number>> = loadSafe('butler_all_activity_seconds');
+      setAllActivitySeconds(loadedSeconds);
       setAllActivityLogs(loadSafe('butler_all_activity_detail_logs'));
       setAllMemos(loadSafe('butler_all_schedule_memos'));
       setAllImpressions(loadSafe('butler_all_schedule_impressions'));
@@ -356,13 +402,35 @@ export default function TimerPage() {
 
       const savedTotal = Number(localStorage.getItem('butler_nocto_total') || '0') || 0;
       const savedPending = Number(localStorage.getItem('butler_nocto_pending') || '0') || 0;
-      const savedProgressSec = Number(localStorage.getItem('butler_nocto_progress_seconds') || '0') || 0;
+      const savedClaimedUnitsRaw = localStorage.getItem('butler_nocto_claimed_units');
+
+      const historicalMaxSec = computeHistoricalMaxSeconds(loadedSeconds);
+      const historicalUnits = Math.floor(historicalMaxSec / NOCTO_UNIT_SECONDS);
+
+      const unitsFromTotal = Math.floor(savedTotal / NOCTO_PER_UNIT);
+      const unitsFromPending = Math.floor(savedPending / NOCTO_PER_UNIT);
+      const baselineUnits = Math.max(
+        savedClaimedUnitsRaw !== null && !isNaN(Number(savedClaimedUnitsRaw)) ? Number(savedClaimedUnitsRaw) : 0,
+        unitsFromTotal + unitsFromPending
+      );
+
+      claimedUnitsRef.current = baselineUnits;
+      localStorage.setItem('butler_nocto_claimed_units', String(baselineUnits));
 
       setNoctoTotal(savedTotal);
       setPendingNocto(savedPending);
-      noctoProgressSecondsRef.current = Math.max(0, savedProgressSec);
 
-      if (savedPending > 0) {
+      if (historicalUnits > baselineUnits) {
+        const retroactiveUnits = historicalUnits - baselineUnits;
+        const retroactiveNocto = retroactiveUnits * NOCTO_PER_UNIT;
+        claimedUnitsRef.current = historicalUnits;
+        localStorage.setItem('butler_nocto_claimed_units', String(historicalUnits));
+
+        const nextPending = savedPending + retroactiveNocto;
+        localStorage.setItem('butler_nocto_pending', String(nextPending));
+        setPendingNocto(nextPending);
+        setRewardPopup({ amount: nextPending, id: Date.now() });
+      } else if (savedPending > 0) {
         setRewardPopup({ amount: savedPending, id: Date.now() });
       }
     } catch (e) {
@@ -486,13 +554,16 @@ export default function TimerPage() {
         if (!isBreak) {
           const curTodayStr = getTodayStr();
           const curLife = Number(localStorage.getItem('butler_lifetime_seconds') || '0');
-          localStorage.setItem('butler_lifetime_seconds', String(curLife + 1));
+          const nextLife = curLife + 1;
+          localStorage.setItem('butler_lifetime_seconds', String(nextLife));
 
           setAllActivitySeconds((prev) => {
             const dayObj = prev[curTodayStr] || {};
             const nextDay = { ...dayObj, [selectedActivity]: (Number(dayObj[selectedActivity]) || 0) + 1 };
             const nextAll = { ...prev, [curTodayStr]: nextDay };
             localStorage.setItem('butler_all_activity_seconds', JSON.stringify(nextAll));
+            const maxSec = Math.max(nextLife, computeHistoricalMaxSeconds(nextAll));
+            syncNoctoFromTotalWorkSeconds(maxSec, true);
             return nextAll;
           });
 
@@ -506,8 +577,6 @@ export default function TimerPage() {
             localStorage.setItem('butler_all_activity_detail_logs', JSON.stringify(nextAllLogs));
             return nextAllLogs;
           });
-
-          accumulateNoctoByElapsedSeconds(1);
         }
       }, 1000);
     } else if (timeLeft === 0 && isRunning) {
@@ -539,7 +608,7 @@ export default function TimerPage() {
     customWorkMinutes,
     lastWorkMinutes,
     selectedActivity,
-    accumulateNoctoByElapsedSeconds,
+    syncNoctoFromTotalWorkSeconds,
   ]);
 
   const formatTime = (seconds: number) => `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
@@ -808,7 +877,7 @@ export default function TimerPage() {
         lifetime: localStorage.getItem('butler_lifetime_seconds'),
         nocto: localStorage.getItem('butler_nocto_total'),
         noctoPending: localStorage.getItem('butler_nocto_pending'),
-        noctoProgressSeconds: localStorage.getItem('butler_nocto_progress_seconds'),
+        noctoClaimedUnits: localStorage.getItem('butler_nocto_claimed_units'),
       };
       const blob = new Blob([JSON.stringify(backupData, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
@@ -839,17 +908,22 @@ export default function TimerPage() {
         if (data.lifetime) localStorage.setItem('butler_lifetime_seconds', data.lifetime);
         if (data.nocto) persistNoctoTotal(Number(data.nocto) || 0);
         if (data.noctoPending) localStorage.setItem('butler_nocto_pending', data.noctoPending);
-        if (data.noctoProgressSeconds) localStorage.setItem('butler_nocto_progress_seconds', data.noctoProgressSeconds);
+        if (data.noctoClaimedUnits) localStorage.setItem('butler_nocto_claimed_units', data.noctoClaimedUnits);
 
-        setAllActivitySeconds(data.seconds ? JSON.parse(data.seconds) : {});
+        const parsedSeconds = data.seconds ? JSON.parse(data.seconds) : {};
+        setAllActivitySeconds(parsedSeconds);
         setAllActivityLogs(data.logs ? JSON.parse(data.logs) : {});
         setAllMemos(data.memos ? JSON.parse(data.memos) : {});
         setAllImpressions(data.impressions ? JSON.parse(data.impressions) : {});
         setAllRatings(data.ratings ? JSON.parse(data.ratings) : {});
         setAllTodos(data.todos ? JSON.parse(data.todos) : {});
         setNoctoTotal(data.nocto ? Number(data.nocto) || 0 : 0);
-        setPendingNocto(data.noctoPending ? Number(data.noctoPending) || 0 : 0);
-        noctoProgressSecondsRef.current = data.noctoProgressSeconds ? Number(data.noctoProgressSeconds) || 0 : 0;
+        const restoredPending = data.noctoPending ? Number(data.noctoPending) || 0 : 0;
+        setPendingNocto(restoredPending);
+        claimedUnitsRef.current = data.noctoClaimedUnits ? Number(data.noctoClaimedUnits) || 0 : 0;
+        if (restoredPending > 0) {
+          setRewardPopup({ amount: restoredPending, id: Date.now() });
+        }
 
         alert('「主様の記録が完璧に復元されました！」');
       } catch (err) {
@@ -900,7 +974,8 @@ export default function TimerPage() {
     }
 
     const curLife = Number(localStorage.getItem('butler_lifetime_seconds') || '0');
-    localStorage.setItem('butler_lifetime_seconds', String(curLife + addedTotalSeconds));
+    const nextLife = curLife + addedTotalSeconds;
+    localStorage.setItem('butler_lifetime_seconds', String(nextLife));
 
     setAllActivitySeconds((prev) => {
       const dayObj = prev[viewDateStr] || {};
@@ -910,6 +985,8 @@ export default function TimerPage() {
       };
       const nextAll = { ...prev, [viewDateStr]: nextDay };
       localStorage.setItem('butler_all_activity_seconds', JSON.stringify(nextAll));
+      const maxSec = Math.max(nextLife, computeHistoricalMaxSeconds(nextAll));
+      syncNoctoFromTotalWorkSeconds(maxSec, true);
       return nextAll;
     });
 
@@ -926,7 +1003,6 @@ export default function TimerPage() {
       return nextAllLogs;
     });
 
-    accumulateNoctoByElapsedSeconds(addedTotalSeconds);
     alert(`${viewDateStr} の「${manualActivity}」に ${mins}分(${secs}秒) を加算いたしました。`);
   };
 
