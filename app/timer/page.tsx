@@ -50,6 +50,7 @@ interface ChartBarItem {
   topLabel: string;
   bottomLabel: string;
   subLabel?: string;
+  detailTitle: string;
   totalSeconds: number;
   segments: { activity: string; seconds: number; color: string }[];
 }
@@ -71,6 +72,13 @@ function formatHoursMinutes(totalSeconds: number): string {
   if (h === 0) return `${m}分`;
   if (m === 0) return `${h}時間`;
   return `${h}時間${m}分`;
+}
+
+function formatMinSec(totalSeconds: number): string {
+  const m = Math.floor(totalSeconds / 60);
+  const s = totalSeconds % 60;
+  if (m === 0) return `${s}秒`;
+  return `${m}分(${s}秒)`;
 }
 
 export default function TimerPage() {
@@ -108,6 +116,8 @@ export default function TimerPage() {
   const [chartSpan, setChartSpan] = useState<ChartSpan>('week');
   const [chartOffset, setChartOffset] = useState<number>(0);
   const [chartActivityFilter, setChartActivityFilter] = useState<string>('ALL');
+  const [selectedBarKey, setSelectedBarKey] = useState<string | null>(null);
+  const [hoveredBarKey, setHoveredBarKey] = useState<string | null>(null);
 
   const [viewDateStr, setViewDateStr] = useState<string>('');
 
@@ -555,11 +565,13 @@ export default function TimerPage() {
     d.setDate(d.getDate() + daysOffset);
     setViewDateStr(formatDateKey(d));
     setChartOffset(0);
+    setSelectedBarKey(null);
   };
 
   const handleResetToToday = () => {
     setViewDateStr(getTodayStr());
     setChartOffset(0);
+    setSelectedBarKey(null);
   };
 
   // 日(その日の時間帯別) / 週(その週の7日間) / 月(その月の日ごと) 積み上げ棒グラフ
@@ -604,6 +616,7 @@ export default function TimerPage() {
           key: hourSlotKey,
           topLabel: formatHoursMinutes(totalSeconds),
           bottomLabel: `${h}時`,
+          detailTitle: `${key} ${h}:00〜${h + 1}:00`,
           totalSeconds,
           segments: entries.map((item) => ({
             activity: item.activity,
@@ -630,6 +643,7 @@ export default function TimerPage() {
           topLabel: formatHoursMinutes(totalSeconds),
           bottomLabel: `${d.getMonth() + 1}/${d.getDate()}`,
           subLabel: weekDays[i],
+          detailTitle: `${key} (${weekDays[i]})`,
           totalSeconds,
           segments,
         });
@@ -652,6 +666,7 @@ export default function TimerPage() {
           key,
           topLabel: formatHoursMinutes(totalSeconds),
           bottomLabel: `${day}`,
+          detailTitle: `${key}`,
           totalSeconds,
           segments,
         });
@@ -668,6 +683,12 @@ export default function TimerPage() {
 
     return { bars, rangeLabel, maxSec, totalRangeSec };
   }, [isMounted, allActivitySeconds, allActivityLogs, chartSpan, chartOffset, chartActivityFilter, viewDateStr]);
+
+  const activeInspectBar = useMemo(() => {
+    const targetKey = selectedBarKey ?? hoveredBarKey;
+    if (!targetKey) return null;
+    return chartData.bars.find((b) => b.key === targetKey) || null;
+  }, [chartData.bars, selectedBarKey, hoveredBarKey]);
 
   const handleExportData = () => {
     try {
@@ -1421,7 +1442,6 @@ export default function TimerPage() {
         {isScheduleModalOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md">
             <div className="parchment-journal w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-3xl p-4 sm:p-6 relative">
-              {/* 右上の深紅しおりリボン */}
               <div
                 className="pointer-events-none absolute top-0 right-10 w-6 h-14 rounded-b-md shadow-md"
                 style={{ backgroundColor: '#6B141E' }}
@@ -1653,6 +1673,7 @@ export default function TimerPage() {
                         onClick={() => {
                           setChartSpan(tab.id);
                           setChartOffset(0);
+                          setSelectedBarKey(null);
                         }}
                         className={`py-1.5 text-xs font-bold transition cursor-pointer ${
                           chartSpan === tab.id
@@ -1669,7 +1690,10 @@ export default function TimerPage() {
                     <div className="flex items-center gap-1.5 text-xs">
                       <button
                         type="button"
-                        onClick={() => setChartOffset((o) => o - 1)}
+                        onClick={() => {
+                          setChartOffset((o) => o - 1);
+                          setSelectedBarKey(null);
+                        }}
                         className="px-2 py-1 rounded bg-[#EAD8B7] border border-[#C59B43] text-[#6B141E] hover:bg-[#6B141E] hover:text-[#F8EFE0] cursor-pointer font-bold"
                       >
                         ‹
@@ -1679,7 +1703,10 @@ export default function TimerPage() {
                       </span>
                       <button
                         type="button"
-                        onClick={() => setChartOffset((o) => o + 1)}
+                        onClick={() => {
+                          setChartOffset((o) => o + 1);
+                          setSelectedBarKey(null);
+                        }}
                         className="px-2 py-1 rounded bg-[#EAD8B7] border border-[#C59B43] text-[#6B141E] hover:bg-[#6B141E] hover:text-[#F8EFE0] cursor-pointer font-bold"
                       >
                         ›
@@ -1688,7 +1715,10 @@ export default function TimerPage() {
 
                     <select
                       value={chartActivityFilter}
-                      onChange={(e) => setChartActivityFilter(e.target.value)}
+                      onChange={(e) => {
+                        setChartActivityFilter(e.target.value);
+                        setSelectedBarKey(null);
+                      }}
                       className="px-2.5 py-1 rounded bg-[#EFE2CA] border border-[#C59B43] text-xs text-[#2A1714] outline-none cursor-pointer"
                     >
                       <option value="ALL">すべての内容</option>
@@ -1712,12 +1742,20 @@ export default function TimerPage() {
                         const heightPct = bar.totalSeconds > 0
                           ? Math.max(6, (bar.totalSeconds / chartData.maxSec) * 100)
                           : 0;
+                        const isSelected = selectedBarKey === bar.key;
+                        const isHovered = hoveredBarKey === bar.key;
 
                         return (
-                          <div
+                          <button
                             key={bar.key}
-                            className="flex-1 h-full flex flex-col items-center justify-end min-w-0 group relative"
-                            title={`${bar.bottomLabel}${bar.subLabel || ''}: ${bar.topLabel}`}
+                            type="button"
+                            onClick={() => setSelectedBarKey((prev) => (prev === bar.key ? null : bar.key))}
+                            onMouseEnter={() => setHoveredBarKey(bar.key)}
+                            onMouseLeave={() => setHoveredBarKey(null)}
+                            className={`flex-1 h-full flex flex-col items-center justify-end min-w-0 relative cursor-pointer rounded-t-sm transition ${
+                              isSelected ? 'ring-2 ring-[#6B141E] bg-[#EAD8B7]/45' : isHovered ? 'bg-[#EAD8B7]/25' : ''
+                            }`}
+                            title={`${bar.detailTitle}: ${bar.topLabel}`}
                           >
                             {chartSpan === 'week' && bar.totalSeconds > 0 && (
                               <span className="text-[9px] sm:text-[10px] font-bold text-[#6B141E] leading-tight text-center mb-1 whitespace-nowrap">
@@ -1744,7 +1782,7 @@ export default function TimerPage() {
                                 );
                               })}
                             </div>
-                          </div>
+                          </button>
                         );
                       })}
                     </div>
@@ -1759,12 +1797,21 @@ export default function TimerPage() {
                       }`}
                     >
                       {chartData.bars.map((bar) => (
-                        <div key={bar.key} className="flex-1 text-center min-w-0 leading-tight">
-                          <div className="text-[10px] font-bold text-[#2A1714] truncate">{bar.bottomLabel}</div>
+                        <button
+                          key={bar.key}
+                          type="button"
+                          onClick={() => setSelectedBarKey((prev) => (prev === bar.key ? null : bar.key))}
+                          className={`flex-1 text-center min-w-0 leading-tight cursor-pointer rounded py-0.5 ${
+                            selectedBarKey === bar.key ? 'bg-[#6B141E] text-[#F8EFE0]' : ''
+                          }`}
+                        >
+                          <div className="text-[10px] font-bold truncate">{bar.bottomLabel}</div>
                           {bar.subLabel && (
-                            <div className="text-[9px] text-[#6B141E]">{bar.subLabel}</div>
+                            <div className={`text-[9px] ${selectedBarKey === bar.key ? 'text-[#F8EFE0]/85' : 'text-[#6B141E]'}`}>
+                              {bar.subLabel}
+                            </div>
                           )}
-                        </div>
+                        </button>
                       ))}
                     </div>
 
@@ -1779,6 +1826,45 @@ export default function TimerPage() {
                         </span>
                       ))}
                     </div>
+                  </div>
+
+                  {/* 棒をタップ/ホバーしたときの作業ごと総集中時間 */}
+                  <div className="rounded-xl bg-[#EAD8B7]/85 border border-[#C59B43] px-3.5 py-2.5">
+                    {activeInspectBar ? (
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-[#6B141E]">
+                            {activeInspectBar.detailTitle} の集中時間内訳
+                          </span>
+                          <span className="text-xs font-bold text-[#2A1714]">
+                            合計：{formatMinSec(activeInspectBar.totalSeconds)}
+                          </span>
+                        </div>
+                        {activeInspectBar.segments.length > 0 ? (
+                          <div className="flex flex-wrap gap-2">
+                            {activeInspectBar.segments.map((seg) => (
+                              <div
+                                key={seg.activity}
+                                className="flex items-center gap-1.5 bg-[#F8EFE0] px-2.5 py-1 rounded border border-[#C59B43] text-xs text-[#2A1714]"
+                              >
+                                <span
+                                  className="w-2.5 h-2.5 rounded-full inline-block"
+                                  style={{ backgroundColor: seg.color }}
+                                />
+                                <span className="font-bold text-[#6B141E]">{seg.activity}</span>
+                                <span>{formatMinSec(seg.seconds)}</span>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="text-xs text-[#6E5848]">この枠の集中記録はありません。</p>
+                        )}
+                      </div>
+                    ) : (
+                      <p className="text-xs text-[#5C4638]">
+                        グラフの棒をタップ（またはホバー）すると、作業ごとの総集中時間が表示されます。
+                      </p>
+                    )}
                   </div>
                 </div>
               </div>
