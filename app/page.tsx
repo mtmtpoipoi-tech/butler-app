@@ -195,6 +195,108 @@ function NoctoBadge({
   );
 }
 
+// 🕰️ ゴシック調アナログ時計（枠幅 w-[216px] 内に収まるサイズ）
+function AnalogClock({ now }: { now: Date }) {
+  const seconds = now.getSeconds() + now.getMilliseconds() / 1000;
+  const minutes = now.getMinutes() + seconds / 60;
+  const hours = (now.getHours() % 12) + minutes / 60;
+
+  const secondAngle = seconds * 6;
+  const minuteAngle = minutes * 6;
+  const hourAngle = hours * 30;
+
+  const ticks = Array.from({ length: 12 }, (_, i) => i);
+
+  return (
+    <div className="w-full flex items-center justify-center py-0.5">
+      <svg
+        viewBox="0 0 120 120"
+        className="w-[104px] h-[104px] drop-shadow-[0_2px_6px_rgba(0,0,0,0.85)]"
+        aria-label="アナログ時計"
+      >
+        <circle
+          cx="60"
+          cy="60"
+          r="55"
+          fill="rgba(26, 7, 11, 0.85)"
+          stroke="#BB8632"
+          strokeWidth="2"
+        />
+        <circle
+          cx="60"
+          cy="60"
+          r="49"
+          fill="none"
+          stroke="rgba(187, 134, 50, 0.4)"
+          strokeWidth="0.8"
+          strokeDasharray="2 3"
+        />
+
+        {ticks.map((i) => {
+          const isMajor = i % 3 === 0;
+          const angleRad = ((i * 30 - 90) * Math.PI) / 180;
+          const rOuter = 47;
+          const rInner = isMajor ? 39 : 42.5;
+          const x1 = 60 + rInner * Math.cos(angleRad);
+          const y1 = 60 + rInner * Math.sin(angleRad);
+          const x2 = 60 + rOuter * Math.cos(angleRad);
+          const y2 = 60 + rOuter * Math.sin(angleRad);
+          return (
+            <line
+              key={i}
+              x1={x1}
+              y1={y1}
+              x2={x2}
+              y2={y2}
+              stroke={isMajor ? '#E6C378' : '#BB8632'}
+              strokeWidth={isMajor ? '2' : '1'}
+              strokeLinecap="round"
+            />
+          );
+        })}
+
+        {/* 時針 */}
+        <line
+          x1="60"
+          y1="60"
+          x2="60"
+          y2="34"
+          stroke="#F3ECD8"
+          strokeWidth="3.2"
+          strokeLinecap="round"
+          transform={`rotate(${hourAngle} 60 60)`}
+        />
+
+        {/* 分針 */}
+        <line
+          x1="60"
+          y1="60"
+          x2="60"
+          y2="20"
+          stroke="#E6C378"
+          strokeWidth="2.1"
+          strokeLinecap="round"
+          transform={`rotate(${minuteAngle} 60 60)`}
+        />
+
+        {/* 秒針 */}
+        <line
+          x1="60"
+          y1="68"
+          x2="60"
+          y2="15"
+          stroke="#D45D5D"
+          strokeWidth="1.15"
+          strokeLinecap="round"
+          transform={`rotate(${secondAngle} 60 60)`}
+        />
+
+        <circle cx="60" cy="60" r="3.5" fill="#BB8632" stroke="#1A070B" strokeWidth="1" />
+      </svg>
+    </div>
+  );
+}
+
 const getJrLineByLocation = (locName: string): string => {
   if (locName.includes('埼玉県')) return 'JR京浜東北線・宇都宮線・高崎線・埼京線';
   if (locName.includes('東京都')) return 'JR山手線・中央線・京浜東北線';
@@ -456,8 +558,10 @@ export default function Home() {
   const [bgImage, setBgImage] = useState<string>('/home-bg.jpg');
   const [currentHour, setCurrentHour] = useState<number>(12);
 
+  const [nowDate, setNowDate] = useState<Date>(() => new Date());
   const [dateString, setDateString] = useState<string>('');
   const [timeString, setTimeString] = useState<string>('');
+  const [clockMode, setClockMode] = useState<'digital' | 'analog'>('digital');
   const lastChimingKeyRef = useRef<string>('');
 
   const [isTransitioning, setIsTransitioning] = useState<boolean>(false);
@@ -534,6 +638,8 @@ export default function Home() {
   useEffect(() => {
     const updateClock = () => {
       const now = new Date();
+      setNowDate(now);
+
       const year = now.getFullYear();
       const month = now.getMonth() + 1;
       const date = now.getDate();
@@ -560,9 +666,9 @@ export default function Home() {
     };
 
     updateClock();
-    const interval = setInterval(updateClock, 1000);
+    const interval = setInterval(updateClock, clockMode === 'analog' ? 200 : 1000);
     return () => clearInterval(interval);
-  }, []);
+  }, [clockMode]);
 
   useEffect(() => {
     const syncWorkSeconds = () => {
@@ -599,6 +705,11 @@ export default function Home() {
 
     syncWorkSeconds();
     const syncInterval = setInterval(syncWorkSeconds, 1500);
+
+    const savedClockMode = localStorage.getItem('butler_clock_mode');
+    if (savedClockMode === 'analog' || savedClockMode === 'digital') {
+      setClockMode(savedClockMode);
+    }
 
     const savedPeerageType = localStorage.getItem('butler_is_female_peerage');
     if (savedPeerageType !== null) setIsFemalePeerage(savedPeerageType === 'true');
@@ -672,6 +783,11 @@ export default function Home() {
     const nextVal = !isFemalePeerage;
     setIsFemalePeerage(nextVal);
     localStorage.setItem('butler_is_female_peerage', String(nextVal));
+  };
+
+  const handleSelectClockMode = (mode: 'digital' | 'analog') => {
+    setClockMode(mode);
+    localStorage.setItem('butler_clock_mode', mode);
   };
 
   const handleBuyPeerage = (item: ShopPeerageItem) => {
@@ -1276,6 +1392,37 @@ export default function Home() {
               </div>
 
               <div className="mb-5 pb-4 border-b border-[#BB8632]/30">
+                <p className="text-xs font-bold text-[#BB8632] mb-1.5">🕰️ 時計の表示形式</p>
+                <div className="flex items-center justify-between gap-2 bg-[#2B0C12] px-3 py-2 rounded border border-[#BB8632]/40">
+                  <span className="text-xs text-[#F3ECD8]">{clockMode === 'analog' ? 'アナログ時計' : 'デジタル時計'}</span>
+                  <div className="flex gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => handleSelectClockMode('digital')}
+                      className={`px-2.5 py-1 rounded font-bold text-[10px] transition cursor-pointer ${
+                        clockMode === 'digital'
+                          ? 'bg-[#BB8632] text-[#2B0C12]'
+                          : 'bg-[#1A070B] text-[#F3ECD8]/75 border border-[#BB8632]/40 hover:border-[#BB8632]'
+                      }`}
+                    >
+                      デジタル
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleSelectClockMode('analog')}
+                      className={`px-2.5 py-1 rounded font-bold text-[10px] transition cursor-pointer ${
+                        clockMode === 'analog'
+                          ? 'bg-[#BB8632] text-[#2B0C12]'
+                          : 'bg-[#1A070B] text-[#F3ECD8]/75 border border-[#BB8632]/40 hover:border-[#BB8632]'
+                      }`}
+                    >
+                      アナログ
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mb-5 pb-4 border-b border-[#BB8632]/30">
                 <p className="text-xs font-bold text-[#BB8632] mb-1.5">👑 爵位の表記形式</p>
                 <div className="flex justify-between items-center bg-[#2B0C12] px-3 py-2 rounded border border-[#BB8632]/40">
                   <span className="text-xs text-[#F3ECD8]">{isFemalePeerage ? '女性形（女公爵・女男爵など）' : '男性形（公爵・男爵など）'}</span>
@@ -1386,7 +1533,11 @@ export default function Home() {
             cornerSize={18}
           >
             <p className="text-[10px] tracking-wider text-[#BB8632] font-bold">{dateString || '----年--月--日（-）'}</p>
-            <p className="gothic-clock-time text-lg sm:text-xl font-bold text-[#F3ECD8] drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">{timeString || '00:00:00'}</p>
+            {clockMode === 'analog' ? (
+              <AnalogClock now={nowDate} />
+            ) : (
+              <p className="gothic-clock-time text-lg sm:text-xl font-bold text-[#F3ECD8] drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">{timeString || '00:00:00'}</p>
+            )}
           </BaroqueFrame>
 
           <div className="flex items-center gap-2 mt-2">
