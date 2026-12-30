@@ -38,6 +38,8 @@ const ACTIVITY_COLORS: Record<string, string> = {
 const WORK_MINUTE_OPTIONS = Array.from({ length: 181 }, (_, i) => i); // 0〜180分
 const ITEM_HEIGHT = 32; // ピッカー1行の高さ(px)
 const FIRST_LIBRARY_BG = '/first-library.jpg';
+const NOCTO_COIN_IMAGE = '/nocto-coin.jpg';
+const NOCTO_PER_HOUR = 10; // 作業1時間あたり10ノクト
 
 interface TodoItem {
   category: string;
@@ -81,6 +83,38 @@ function formatMinSec(totalSeconds: number): string {
   return `${m}分(${s}秒)`;
 }
 
+function NoctoCoinArtwork({
+  size = 96,
+  blendWithTheme = true,
+  className = '',
+}: {
+  size?: number;
+  blendWithTheme?: boolean;
+  className?: string;
+}) {
+  return (
+    <div
+      className={`relative inline-flex items-center justify-center rounded-full overflow-hidden shrink-0 ${className}`}
+      style={{
+        width: size,
+        height: size,
+        background:
+          'radial-gradient(circle, rgba(230,195,120,0.28) 0%, rgba(107,20,30,0.22) 58%, rgba(0,0,0,0) 76%)',
+      }}
+    >
+      <img
+        src={NOCTO_COIN_IMAGE}
+        alt="ノクト貨幣"
+        className="w-full h-full object-contain select-none pointer-events-none"
+        style={{
+          mixBlendMode: blendWithTheme ? 'screen' : 'normal',
+          filter: 'drop-shadow(0 0 10px rgba(230, 195, 120, 0.55))',
+        }}
+      />
+    </div>
+  );
+}
+
 export default function TimerPage() {
   const router = useRouter();
   const [entryChoice, setEntryChoice] = useState<EntryChoice>('pending');
@@ -92,6 +126,11 @@ export default function TimerPage() {
   const [timeLeft, setTimeLeft] = useState<number>(POMODORO_CONFIG.workSeconds);
   const [isRunning, setIsRunning] = useState<boolean>(false);
   const [selectedActivity, setSelectedActivity] = useState<string>('勉強');
+
+  // ノクト（通貨）関連ステート
+  const [noctoTotal, setNoctoTotal] = useState<number>(0);
+  const [sessionWorkSeconds, setSessionWorkSeconds] = useState<number>(0);
+  const [rewardPopup, setRewardPopup] = useState<{ amount: number; id: number } | null>(null);
 
   // タイマー中のHUD構造用ステート
   const [isHudVisible, setIsHudVisible] = useState<boolean>(true);
@@ -197,6 +236,19 @@ export default function TimerPage() {
     }, 320);
   };
 
+  const grantNoctoForCompletedWork = useCallback((workedSec: number) => {
+    const earned = Math.floor(Math.max(0, workedSec) / 3600) * NOCTO_PER_HOUR;
+    setSessionWorkSeconds(0);
+    if (earned <= 0) return;
+
+    setNoctoTotal((prev) => {
+      const next = prev + earned;
+      localStorage.setItem('butler_nocto_total', String(next));
+      return next;
+    });
+    setRewardPopup({ amount: earned, id: Date.now() });
+  }, []);
+
   const applyAudioSettings = useCallback((audio: HTMLAudioElement, vol: number, muted: boolean) => {
     const clampedVol = Math.min(1, Math.max(0, vol));
     audio.volume = clampedVol;
@@ -271,6 +323,7 @@ export default function TimerPage() {
       setAllImpressions(loadSafe('butler_all_schedule_impressions'));
       setAllRatings(loadSafe('butler_all_schedule_ratings'));
       setAllTodos(loadSafe('butler_all_schedule_todos'));
+      setNoctoTotal(Number(localStorage.getItem('butler_nocto_total') || '0') || 0);
     } catch (e) {
       console.error('データ復元エラー:', e);
     }
@@ -302,6 +355,7 @@ export default function TimerPage() {
   useEffect(() => {
     setIsRunning(false);
     setIsBreak(false);
+    setSessionWorkSeconds(0);
     setTimeLeft(getActiveWorkSeconds(currentMode, customWorkMinutes));
   }, [currentMode, customWorkMinutes]);
 
@@ -390,6 +444,7 @@ export default function TimerPage() {
         });
 
         if (!isBreak) {
+          setSessionWorkSeconds((prev) => prev + 1);
           const curTodayStr = getTodayStr();
           const curLife = Number(localStorage.getItem('butler_lifetime_seconds') || '0');
           localStorage.setItem('butler_lifetime_seconds', String(curLife + 1));
@@ -424,16 +479,29 @@ export default function TimerPage() {
         const restoredMin = currentMode === 'custom' ? lastWorkMinutes : 25;
         if (currentMode === 'custom') setCustomWorkMinutes(restoredMin);
         setTimeLeft(getActiveWorkSeconds(currentMode, restoredMin));
-      } else if (breakSec !== null && breakSec > 0) {
-        setIsBreak(true);
-        setTimeLeft(breakSec);
-      } else if (currentMode === 'custom') {
-        setCustomWorkMinutes(lastWorkMinutes);
-        setTimeLeft(getActiveWorkSeconds('custom', lastWorkMinutes));
+      } else {
+        grantNoctoForCompletedWork(sessionWorkSeconds);
+        if (breakSec !== null && breakSec > 0) {
+          setIsBreak(true);
+          setTimeLeft(breakSec);
+        } else if (currentMode === 'custom') {
+          setCustomWorkMinutes(lastWorkMinutes);
+          setTimeLeft(getActiveWorkSeconds('custom', lastWorkMinutes));
+        }
       }
     }
     return () => clearInterval(timer);
-  }, [isRunning, timeLeft, isBreak, currentMode, customWorkMinutes, lastWorkMinutes, selectedActivity]);
+  }, [
+    isRunning,
+    timeLeft,
+    isBreak,
+    currentMode,
+    customWorkMinutes,
+    lastWorkMinutes,
+    selectedActivity,
+    sessionWorkSeconds,
+    grantNoctoForCompletedWork,
+  ]);
 
   const formatTime = (seconds: number) => `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
 
@@ -449,6 +517,9 @@ export default function TimerPage() {
     if (!isRunning && !isBreak && currentMode === 'custom') {
       setLastWorkMinutes(customWorkMinutes);
     }
+    if (!isRunning && !isBreak) {
+      setSessionWorkSeconds(0);
+    }
     setIsFadingToBlack(true);
     setTimeout(() => {
       setIsRunning((prev) => !prev);
@@ -460,12 +531,14 @@ export default function TimerPage() {
   };
 
   const handleReset = () => {
+    const workedBeforeReset = !isBreak ? sessionWorkSeconds : 0;
     const nextWorkMinutes = currentMode === 'custom' && !isBreak ? customWorkMinutes : lastWorkMinutes;
     if (currentMode === 'custom' && !isBreak) {
       setLastWorkMinutes(customWorkMinutes);
     }
     setIsFadingToBlack(true);
     setTimeout(() => {
+      grantNoctoForCompletedWork(workedBeforeReset);
       setIsRunning(false);
       setIsBreak(false);
       setSlideProgress(0);
@@ -574,7 +647,6 @@ export default function TimerPage() {
     setSelectedBarKey(null);
   };
 
-  // 日(その日の時間帯別) / 週(その週の7日間) / 月(その月の日ごと) 積み上げ棒グラフ
   const chartData = useMemo(() => {
     if (!isMounted || !viewDateStr) {
       return { bars: [] as ChartBarItem[], rangeLabel: '', maxSec: 1800, totalRangeSec: 0 };
@@ -629,7 +701,7 @@ export default function TimerPage() {
       rangeLabel = `${targetDate.getFullYear()}年${String(targetDate.getMonth() + 1).padStart(2, '0')}月${String(targetDate.getDate()).padStart(2, '0')}日 (0〜23時)`;
     } else if (chartSpan === 'week') {
       const monday = new Date(baseDate);
-      const dayOfWeek = (monday.getDay() + 6) % 7; // 月曜=0
+      const dayOfWeek = (monday.getDay() + 6) % 7;
       monday.setDate(monday.getDate() - dayOfWeek + chartOffset * 7);
       const weekDays = ['月', '火', '水', '木', '金', '土', '日'];
 
@@ -700,6 +772,7 @@ export default function TimerPage() {
         ratings: localStorage.getItem('butler_all_schedule_ratings'),
         todos: localStorage.getItem('butler_all_schedule_todos'),
         lifetime: localStorage.getItem('butler_lifetime_seconds'),
+        nocto: localStorage.getItem('butler_nocto_total'),
       };
       const blob = new Blob([JSON.stringify(backupData, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
@@ -728,6 +801,7 @@ export default function TimerPage() {
         if (data.ratings) localStorage.setItem('butler_all_schedule_ratings', data.ratings);
         if (data.todos) localStorage.setItem('butler_all_schedule_todos', data.todos);
         if (data.lifetime) localStorage.setItem('butler_lifetime_seconds', data.lifetime);
+        if (data.nocto) localStorage.setItem('butler_nocto_total', data.nocto);
 
         setAllActivitySeconds(data.seconds ? JSON.parse(data.seconds) : {});
         setAllActivityLogs(data.logs ? JSON.parse(data.logs) : {});
@@ -735,6 +809,7 @@ export default function TimerPage() {
         setAllImpressions(data.impressions ? JSON.parse(data.impressions) : {});
         setAllRatings(data.ratings ? JSON.parse(data.ratings) : {});
         setAllTodos(data.todos ? JSON.parse(data.todos) : {});
+        setNoctoTotal(data.nocto ? Number(data.nocto) || 0 : 0);
 
         alert('「主様の記録が完璧に復元されました！」');
       } catch (err) {
@@ -894,6 +969,21 @@ export default function TimerPage() {
           border: 2px solid #C59B43;
           box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75), inset 0 0 0 1px rgba(107, 20, 30, 0.25);
         }
+
+        @keyframes noctoFloat {
+          0%, 100% { transform: translateY(0px) scale(1); }
+          50% { transform: translateY(-6px) scale(1.04); }
+        }
+        @keyframes sparkleTwinkle {
+          0%, 100% { opacity: 0.2; transform: scale(0.6) rotate(0deg); }
+          50% { opacity: 1; transform: scale(1.35) rotate(45deg); }
+        }
+        .nocto-coin-anim {
+          animation: noctoFloat 2.4s ease-in-out infinite;
+        }
+        .sparkle-star {
+          animation: sparkleTwinkle 1.4s ease-in-out infinite;
+        }
       `}</style>
 
       <audio
@@ -925,9 +1015,54 @@ export default function TimerPage() {
         <div className={`fixed inset-0 bg-black z-50 pointer-events-none transition-opacity duration-350 ease-in-out ${isFadingToBlack ? 'opacity-100' : 'opacity-0'}`} />
         <div className={`fixed inset-0 bg-black z-50 pointer-events-none transition-opacity duration-400 ${isTransitioning ? 'opacity-100' : 'opacity-0'}`} />
 
+        {/* ✨ ノクト獲得演出モーダル */}
+        {rewardPopup && (
+          <div
+            key={rewardPopup.id}
+            onClick={() => setRewardPopup(null)}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-sm cursor-pointer"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="relative w-full max-w-xs rounded-3xl p-6 text-center shadow-2xl backdrop-blur-md cursor-default"
+              style={
+                entryChoice === 'library'
+                  ? { backgroundColor: 'rgba(20, 13, 11, 0.82)', border: '1px solid rgba(230, 195, 120, 0.7)' }
+                  : { backgroundColor: 'rgba(86, 27, 36, 0.94)', border: '1px solid #BB8632' }
+              }
+            >
+              <span className="sparkle-star absolute top-4 left-6 text-lg text-[#F5D78E]" style={{ animationDelay: '0s' }}>✦</span>
+              <span className="sparkle-star absolute top-7 right-7 text-sm text-[#EAB308]" style={{ animationDelay: '0.35s' }}>✧</span>
+              <span className="sparkle-star absolute bottom-16 left-9 text-xs text-[#F3ECD8]" style={{ animationDelay: '0.7s' }}>✦</span>
+              <span className="sparkle-star absolute bottom-20 right-9 text-base text-[#F5D78E]" style={{ animationDelay: '1.05s' }}>✧</span>
+
+              <div className="flex justify-center mb-3">
+                <NoctoCoinArtwork size={108} blendWithTheme className="nocto-coin-anim" />
+              </div>
+
+              <p className="text-[11px] tracking-[0.2em] text-[#E6C378] font-bold mb-1">NOCTO REWARD</p>
+              <p className="text-lg font-extrabold tracking-wider text-[#F3ECD8]">
+                {rewardPopup.amount}ノクト獲得しました
+              </p>
+              <p className="text-xs text-[#F3ECD8]/75 mt-1">
+                累計：{noctoTotal} ノクト
+              </p>
+
+              <button
+                type="button"
+                onClick={() => setRewardPopup(null)}
+                className="gothic-btn mt-4 px-5 py-1.5 rounded-xl text-xs font-bold cursor-pointer"
+                style={{ background: 'linear-gradient(180deg, #A46D37 0%, #8A5A2D 100%)', color: '#F3ECD8', border: '1px solid #BB8632' }}
+              >
+                受け取る
+              </button>
+            </div>
+          </div>
+        )}
+
         {entryChoice === 'pending' ? (
           <div className="relative z-10 w-full max-w-sm rounded-3xl p-7 shadow-2xl text-center backdrop-blur-md" style={{ backgroundColor: 'rgba(86, 27, 36, 0.92)', border: '1px solid #BB8632' }}>
-            <div className="w-full mb-4 flex justify-start">
+            <div className="w-full mb-4 flex justify-between items-center">
               <a
                 href="/"
                 onClick={handleNavigateHome}
@@ -935,6 +1070,10 @@ export default function TimerPage() {
               >
                 ← お部屋へ
               </a>
+              <div className="flex items-center gap-1.5 bg-[#3B1218]/90 px-2.5 py-1 rounded-lg border border-[#BB8632]/50">
+                <NoctoCoinArtwork size={18} blendWithTheme />
+                <span className="text-[11px] font-bold text-[#E6C378]">{noctoTotal} ノクト</span>
+              </div>
             </div>
 
             <p className="text-[11px] tracking-widest text-[#BB8632] mb-2 font-bold">FIRST LIBRARY</p>
@@ -962,14 +1101,20 @@ export default function TimerPage() {
         ) : isRunning ? (
           <div className="fixed inset-0 z-20 flex flex-col justify-between p-4 sm:p-6 select-none overflow-hidden">
             <div className="flex items-start justify-between gap-3">
-              <button
-                type="button"
-                onClick={() => setIsScheduleModalOpen(true)}
-                title="作業記録"
-                className="w-10 h-10 rounded-full bg-black/45 hover:bg-black/65 border border-white/25 backdrop-blur-md flex items-center justify-center text-base text-[#F3ECD8] cursor-pointer shadow-lg"
-              >
-                ☰
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsScheduleModalOpen(true)}
+                  title="作業記録"
+                  className="w-10 h-10 rounded-full bg-black/45 hover:bg-black/65 border border-white/25 backdrop-blur-md flex items-center justify-center text-base text-[#F3ECD8] cursor-pointer shadow-lg"
+                >
+                  ☰
+                </button>
+                <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/45 border border-[#E6C378]/45 backdrop-blur-md shadow-lg">
+                  <NoctoCoinArtwork size={20} blendWithTheme />
+                  <span className="text-xs font-bold text-[#E6C378] tabular-nums">{noctoTotal} ノクト</span>
+                </div>
+              </div>
 
               <div className="flex flex-col items-end gap-1.5 relative">
                 <div className="flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-black/45 border border-white/20 backdrop-blur-md text-[#F3ECD8] shadow-lg">
@@ -1229,17 +1374,30 @@ export default function TimerPage() {
                   {entryChoice === 'library' ? 'タイマーへ' : '第一図書館へ'}
                 </button>
               </div>
-              <button
-                onClick={() => setIsScheduleModalOpen(true)}
-                type="button"
-                className={`text-[11px] font-bold hover:brightness-110 flex items-center gap-1 px-2.5 py-1 rounded-lg shadow-lg cursor-pointer backdrop-blur-md ${
-                  isLibraryPreTimer
-                    ? 'text-[#F3ECD8] bg-black/55 border border-[#E6C378]/70'
-                    : 'text-[#F3ECD8] bg-[#A46D37]/90 border border-[#BB8632]'
-                }`}
-              >
-                作業記録
-              </button>
+
+              <div className="flex items-center gap-1.5">
+                <div
+                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg backdrop-blur-md ${
+                    isLibraryPreTimer
+                      ? 'bg-black/45 border border-[#E6C378]/50'
+                      : 'bg-[#3B1218]/90 border border-[#BB8632]/60'
+                  }`}
+                >
+                  <NoctoCoinArtwork size={18} blendWithTheme />
+                  <span className="text-[11px] font-bold text-[#E6C378] tabular-nums">{noctoTotal} ノクト</span>
+                </div>
+                <button
+                  onClick={() => setIsScheduleModalOpen(true)}
+                  type="button"
+                  className={`text-[11px] font-bold hover:brightness-110 flex items-center gap-1 px-2.5 py-1 rounded-lg shadow-lg cursor-pointer backdrop-blur-md ${
+                    isLibraryPreTimer
+                      ? 'text-[#F3ECD8] bg-black/55 border border-[#E6C378]/70'
+                      : 'text-[#F3ECD8] bg-[#A46D37]/90 border border-[#BB8632]'
+                  }`}
+                >
+                  作業記録
+                </button>
+              </div>
             </div>
 
             <div
@@ -1828,7 +1986,6 @@ export default function TimerPage() {
                     </div>
                   </div>
 
-                  {/* 棒をタップ/ホバーしたときの作業ごと総集中時間 */}
                   <div className="rounded-xl bg-[#EAD8B7]/85 border border-[#C59B43] px-3.5 py-2.5">
                     {activeInspectBar ? (
                       <div className="space-y-1.5">
