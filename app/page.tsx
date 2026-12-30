@@ -91,6 +91,21 @@ const PEERAGE_RANKS: PeerageRank[] = [
   { id: 'duke', nameMale: '公爵', nameFemale: '女公爵', engMale: 'Duke', engFemale: 'Duchess', hoursRequired: 1000 },
 ];
 
+type ShopPeerageItem = {
+  id: 'viscount' | 'earl' | 'marquess' | 'duke';
+  nameMale: string;
+  nameFemale: string;
+  price: number;
+  hoursRequired: number;
+};
+
+const SHOP_PEERAGES: ShopPeerageItem[] = [
+  { id: 'viscount', nameMale: '子爵', nameFemale: '女子爵', price: 50, hoursRequired: 10 },
+  { id: 'earl', nameMale: '伯爵', nameFemale: '女伯爵', price: 1250, hoursRequired: 250 },
+  { id: 'marquess', nameMale: '侯爵', nameFemale: '女侯爵', price: 2500, hoursRequired: 500 },
+  { id: 'duke', nameMale: '公爵', nameFemale: '女公爵', price: 5000, hoursRequired: 1000 },
+];
+
 interface WeatherData {
   condition: string;
   currentTemp: string;
@@ -469,6 +484,10 @@ export default function Home() {
   const [isFemalePeerage, setIsFemalePeerage] = useState<boolean>(true);
   const [isPeerageModalOpen, setIsPeerageModalOpen] = useState<boolean>(false);
 
+  // 🛍️ ショップモーダル＆購入済み爵位
+  const [isShopOpen, setIsShopOpen] = useState<boolean>(false);
+  const [purchasedPeerages, setPurchasedPeerages] = useState<string[]>([]);
+
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   // ✨ 邸宅に入って5秒後に初期挨拶がフワッと消えるタイマー
@@ -562,6 +581,13 @@ export default function Home() {
     const savedPeerageType = localStorage.getItem('butler_is_female_peerage');
     if (savedPeerageType !== null) setIsFemalePeerage(savedPeerageType === 'true');
 
+    try {
+      const savedPurchased = localStorage.getItem('butler_purchased_peerages');
+      if (savedPurchased) {
+        setPurchasedPeerages(JSON.parse(savedPurchased));
+      }
+    } catch (e) {}
+
     const syncNocto = () => {
       const raw = localStorage.getItem('butler_nocto_total');
       setNoctoTotal(raw && !isNaN(Number(raw)) ? Number(raw) : 0);
@@ -580,6 +606,11 @@ export default function Home() {
       if (e.key === 'butler_nocto_total') {
         setNoctoTotal(e.newValue && !isNaN(Number(e.newValue)) ? Number(e.newValue) : 0);
       }
+      if (e.key === 'butler_purchased_peerages' && e.newValue) {
+        try {
+          setPurchasedPeerages(JSON.parse(e.newValue));
+        } catch (err) {}
+      }
     };
 
     window.addEventListener('butler-nocto-updated', handleNoctoUpdate);
@@ -597,8 +628,9 @@ export default function Home() {
   const getCurrentRank = () => {
     let current = PEERAGE_RANKS[0];
     for (const rank of PEERAGE_RANKS) {
-      if (totalHours >= rank.hoursRequired) current = rank;
-      else break;
+      if (totalHours >= rank.hoursRequired || purchasedPeerages.includes(rank.id)) {
+        current = rank;
+      }
     }
     return current;
   };
@@ -618,6 +650,28 @@ export default function Home() {
     const nextVal = !isFemalePeerage;
     setIsFemalePeerage(nextVal);
     localStorage.setItem('butler_is_female_peerage', String(nextVal));
+  };
+
+  const handleBuyPeerage = (item: ShopPeerageItem) => {
+    const isAlreadyReached = totalHours >= item.hoursRequired || purchasedPeerages.includes(item.id);
+    if (isAlreadyReached) return;
+
+    if (noctoTotal < item.price) {
+      alert(`ノクトが足りません。（必要: ℕ ${item.price.toLocaleString()}）`);
+      return;
+    }
+
+    const nextTotal = noctoTotal - item.price;
+    setNoctoTotal(nextTotal);
+    localStorage.setItem('butler_nocto_total', String(nextTotal));
+    window.dispatchEvent(new CustomEvent('butler-nocto-updated', { detail: { total: nextTotal } }));
+
+    const nextPurchased = Array.from(new Set([...purchasedPeerages, item.id]));
+    setPurchasedPeerages(nextPurchased);
+    localStorage.setItem('butler_purchased_peerages', JSON.stringify(nextPurchased));
+
+    const label = isFemalePeerage ? item.nameFemale : item.nameMale;
+    alert(`「${label}」の爵位を獲得いたしました！`);
   };
 
   const handleNavigate = (e: React.MouseEvent, href: string) => {
@@ -1059,7 +1113,7 @@ export default function Home() {
         <div className="absolute inset-0 bg-black/40 backdrop-blur-[1px] pointer-events-none" />
         <div className={`fixed inset-0 bg-black z-50 pointer-events-none transition-opacity duration-500 ${isTransitioning ? 'opacity-100' : 'opacity-0'}`} />
 
-        {/* 左上 爵位バッジ（上にノクトを下に縦並び） */}
+        {/* 左上 爵位バッジ（上にノクトを下に縦並び・ノクトタップでショップ） */}
         <div onClick={(e) => e.stopPropagation()} className="fixed top-3 left-3 z-20 flex flex-col items-start gap-1.5 cursor-default">
           <button
             onClick={() => setIsPeerageModalOpen(true)}
@@ -1072,9 +1126,11 @@ export default function Home() {
             </span>
           </button>
 
-          <div
-            className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#2B0C12]/90 border border-[#BB8632]/70 shadow-lg"
-            title="累計ノクト"
+          <button
+            type="button"
+            onClick={() => setIsShopOpen(true)}
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#2B0C12]/90 hover:bg-[#3B1218] border border-[#BB8632]/70 hover:border-[#E6C378] shadow-lg transition cursor-pointer"
+            title="タップしてショップを開く"
           >
             <img
               src={NOCTO_COIN_IMAGE}
@@ -1083,9 +1139,9 @@ export default function Home() {
               style={{ filter: 'drop-shadow(0 0 6px rgba(230, 195, 120, 0.55))' }}
             />
             <span className="text-xs font-bold text-[#E6C378] tabular-nums leading-none">
-              ℕ {noctoTotal}
+              ℕ {noctoTotal.toLocaleString()}
             </span>
-          </div>
+          </button>
         </div>
 
         {/* 右上 設定ボタン */}
@@ -1094,6 +1150,89 @@ export default function Home() {
             <span>⚙️ 設定</span>
           </button>
         </div>
+
+        {/* 🛍️ ショップモーダル */}
+        {isShopOpen && (
+          <div
+            onClick={(e) => {
+              e.stopPropagation();
+              setIsShopOpen(false);
+            }}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md cursor-pointer"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md rounded-2xl p-6 shadow-2xl border relative text-[#F3ECD8] cursor-default"
+              style={{ backgroundColor: 'rgba(59, 18, 24, 0.96)', borderColor: '#BB8632' }}
+            >
+              <div className="flex justify-between items-center mb-4 pb-2 border-b border-[#BB8632]/40">
+                <div>
+                  <p className="text-[10px] tracking-[0.22em] text-[#BB8632] font-bold">NOCTO SHOP</p>
+                  <h2 className="text-lg font-bold text-[#F3ECD8]">ショップ</h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsShopOpen(false)}
+                  className="text-xs text-[#BB8632] hover:underline cursor-pointer"
+                >
+                  閉じる ✖
+                </button>
+              </div>
+
+              <div className="flex items-center justify-between mb-4 px-3.5 py-2.5 rounded-xl bg-[#2B0C12] border border-[#BB8632]/50">
+                <span className="text-xs text-[#F3ECD8]/80">現在の所持ノクト</span>
+                <span className="text-sm font-extrabold text-[#E6C378] tabular-nums">
+                  ℕ {noctoTotal.toLocaleString()}
+                </span>
+              </div>
+
+              <div className="space-y-2.5">
+                {SHOP_PEERAGES.map((item) => {
+                  const isReached = totalHours >= item.hoursRequired || purchasedPeerages.includes(item.id);
+                  const canAfford = noctoTotal >= item.price;
+                  const displayName = isFemalePeerage ? item.nameFemale : item.nameMale;
+
+                  return (
+                    <div
+                      key={item.id}
+                      className={`flex items-center justify-between p-3.5 rounded-xl border transition ${
+                        isReached
+                          ? 'opacity-40 bg-[#1A070B]/70 border-[#BB8632]/25'
+                          : 'bg-[#2B0C12]/90 border-[#BB8632]/60'
+                      }`}
+                    >
+                      <div>
+                        <p className="text-sm font-bold tracking-wider text-[#F3ECD8]">{displayName}</p>
+                        <p className="text-xs font-semibold text-[#E6C378] tabular-nums mt-0.5">
+                          ℕ {item.price.toLocaleString()}
+                        </p>
+                      </div>
+
+                      {isReached ? (
+                        <span className="px-3 py-1 rounded-lg text-[11px] font-bold bg-black/35 text-[#F3ECD8]/70 border border-white/15">
+                          到達済み
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={!canAfford}
+                          onClick={() => handleBuyPeerage(item)}
+                          className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${
+                            canAfford
+                              ? 'bg-[#BB8632] text-[#2B0C12] hover:bg-[#D49E4B] cursor-pointer'
+                              : 'bg-black/35 text-[#F3ECD8]/40 border border-white/10 cursor-not-allowed'
+                          }`}
+                        >
+                          購入する
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        )}
 
         {showNameModal && (
           <div onClick={(e) => e.stopPropagation()} className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md cursor-default">
@@ -1436,7 +1575,7 @@ export default function Home() {
               <div className="space-y-3">
                 {PEERAGE_RANKS.map((rank) => {
                   const isCurrent = currentRank.id === rank.id;
-                  const isAchieved = totalHours >= rank.hoursRequired;
+                  const isAchieved = totalHours >= rank.hoursRequired || purchasedPeerages.includes(rank.id);
                   const rankName = isFemalePeerage ? rank.nameFemale : rank.nameMale;
                   const rankEng = isFemalePeerage ? rank.engFemale : rank.engMale;
 
