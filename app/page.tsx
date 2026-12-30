@@ -558,7 +558,7 @@ export default function Home() {
   const [bgImage, setBgImage] = useState<string>('/home-bg.jpg');
   const [currentHour, setCurrentHour] = useState<number>(12);
 
-  const [nowDate, setNowDate] = useState<Date>(() => new Date());
+  const [nowDate, setNowDate] = useState<Date | null>(null);
   const [dateString, setDateString] = useState<string>('');
   const [timeString, setTimeString] = useState<string>('');
   const [clockMode, setClockMode] = useState<'digital' | 'analog'>('digital');
@@ -1533,7 +1533,7 @@ export default function Home() {
             cornerSize={18}
           >
             <p className="text-[10px] tracking-wider text-[#BB8632] font-bold">{dateString || '----年--月--日（-）'}</p>
-            {clockMode === 'analog' ? (
+            {clockMode === 'analog' && nowDate ? (
               <AnalogClock now={nowDate} />
             ) : (
               <p className="gothic-clock-time text-lg sm:text-xl font-bold text-[#F3ECD8] drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">{timeString || '00:00:00'}</p>
