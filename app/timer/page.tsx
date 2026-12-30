@@ -38,7 +38,7 @@ const ACTIVITY_COLORS: Record<string, string> = {
 const WORK_MINUTE_OPTIONS = Array.from({ length: 181 }, (_, i) => i); // 0〜180分
 const ITEM_HEIGHT = 32; // ピッカー1行の高さ(px)
 const FIRST_LIBRARY_BG = '/first-library.jpg';
-const NOCTO_COIN_IMAGE = '/nocto-coin.jpg';
+const NOCTO_COIN_IMAGE = '/nocto-coin.png';
 const NOCTO_PER_HOUR = 10; // 作業1時間あたり10ノクト
 
 interface TodoItem {
@@ -85,7 +85,6 @@ function formatMinSec(totalSeconds: number): string {
 
 function NoctoCoinArtwork({
   size = 96,
-  blendWithTheme = true,
   className = '',
 }: {
   size?: number;
@@ -94,12 +93,10 @@ function NoctoCoinArtwork({
 }) {
   return (
     <div
-      className={`relative inline-flex items-center justify-center rounded-full overflow-hidden shrink-0 ${className}`}
+      className={`relative inline-flex items-center justify-center shrink-0 ${className}`}
       style={{
         width: size,
         height: size,
-        background:
-          'radial-gradient(circle, rgba(230,195,120,0.28) 0%, rgba(107,20,30,0.22) 58%, rgba(0,0,0,0) 76%)',
       }}
     >
       <img
@@ -107,7 +104,6 @@ function NoctoCoinArtwork({
         alt="ノクト貨幣"
         className="w-full h-full object-contain select-none pointer-events-none"
         style={{
-          mixBlendMode: blendWithTheme ? 'screen' : 'normal',
           filter: 'drop-shadow(0 0 10px rgba(230, 195, 120, 0.55))',
         }}
       />
