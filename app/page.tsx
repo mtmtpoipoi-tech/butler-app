@@ -1032,8 +1032,8 @@ export default function Home() {
         <div className="absolute inset-0 bg-black/40 backdrop-blur-[1px] pointer-events-none" />
         <div className={`fixed inset-0 bg-black z-50 pointer-events-none transition-opacity duration-500 ${isTransitioning ? 'opacity-100' : 'opacity-0'}`} />
 
-        {/* 左上 爵位バッジ ＋ ノクト表示 */}
-        <div onClick={(e) => e.stopPropagation()} className="fixed top-3 left-3 z-20 flex items-center gap-1.5 cursor-default">
+        {/* 左上 爵位バッジ（上にノクトを下に縦並び） */}
+        <div onClick={(e) => e.stopPropagation()} className="fixed top-3 left-3 z-20 flex flex-col items-start gap-1.5 cursor-default">
           <button
             onClick={() => setIsPeerageModalOpen(true)}
             className="px-2.5 py-1 rounded-lg bg-[#2B0C12]/90 border border-[#BB8632]/70 shadow-lg hover:border-[#BB8632] transition-all text-left flex flex-col group cursor-pointer"
@@ -1046,7 +1046,7 @@ export default function Home() {
           </button>
 
           <div
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#2B0C12]/90 border border-[#BB8632]/70 shadow-lg"
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#2B0C12]/90 border border-[#BB8632]/70 shadow-lg"
             title="累計ノクト"
           >
             <img
