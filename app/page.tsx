@@ -562,7 +562,34 @@ export default function Home() {
     const savedPeerageType = localStorage.getItem('butler_is_female_peerage');
     if (savedPeerageType !== null) setIsFemalePeerage(savedPeerageType === 'true');
 
-    return () => clearInterval(syncInterval);
+    const syncNocto = () => {
+      const raw = localStorage.getItem('butler_nocto_total');
+      setNoctoTotal(raw && !isNaN(Number(raw)) ? Number(raw) : 0);
+    };
+    syncNocto();
+
+    const handleNoctoUpdate = (e: Event) => {
+      const customEvent = e as CustomEvent<{ total?: number }>;
+      if (typeof customEvent.detail?.total === 'number') {
+        setNoctoTotal(customEvent.detail.total);
+      } else {
+        syncNocto();
+      }
+    };
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === 'butler_nocto_total') {
+        setNoctoTotal(e.newValue && !isNaN(Number(e.newValue)) ? Number(e.newValue) : 0);
+      }
+    };
+
+    window.addEventListener('butler-nocto-updated', handleNoctoUpdate);
+    window.addEventListener('storage', handleStorage);
+
+    return () => {
+      clearInterval(syncInterval);
+      window.removeEventListener('butler-nocto-updated', handleNoctoUpdate);
+      window.removeEventListener('storage', handleStorage);
+    };
   }, []);
 
   const totalHours = totalWorkSeconds / 3600;

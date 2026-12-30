@@ -39,7 +39,8 @@ const WORK_MINUTE_OPTIONS = Array.from({ length: 181 }, (_, i) => i); // 0〜180
 const ITEM_HEIGHT = 32; // ピッカー1行の高さ(px)
 const FIRST_LIBRARY_BG = '/first-library.jpg';
 const NOCTO_COIN_IMAGE = '/nocto-coin.png';
-const NOCTO_PER_HOUR = 10; // 作業1時間あたり10ノクト
+const NOCTO_UNIT_SECONDS = 60 * 60; // 60分
+const NOCTO_PER_UNIT = 10; // 60分ごとに10ノクト
 
 interface TodoItem {
   category: string;
@@ -83,6 +84,12 @@ function formatMinSec(totalSeconds: number): string {
   return `${m}分(${s}秒)`;
 }
 
+function persistNoctoTotal(nextTotal: number) {
+  const safeTotal = Math.max(0, Math.floor(nextTotal));
+  localStorage.setItem('butler_nocto_total', String(safeTotal));
+  window.dispatchEvent(new CustomEvent('butler-nocto-updated', { detail: { total: safeTotal } }));
+}
+
 function NoctoCoinArtwork({
   size = 96,
   className = '',
@@ -124,7 +131,7 @@ export default function TimerPage() {
 
   // ノクト（通貨）関連ステート
   const [noctoTotal, setNoctoTotal] = useState<number>(0);
-  const [sessionWorkSeconds, setSessionWorkSeconds] = useState<number>(0);
+  const [pendingNocto, setPendingNocto] = useState<number>(0);
   const [rewardPopup, setRewardPopup] = useState<{ amount: number; id: number } | null>(null);
 
   // タイマー中のHUD構造用ステート
@@ -185,6 +192,7 @@ export default function TimerPage() {
   const pickerRef = useRef<HTMLDivElement | null>(null);
   const scrollTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const isProgrammaticScrollRef = useRef<boolean>(false);
+  const noctoProgressSecondsRef = useRef<number>(0);
 
   const dragStateRef = useRef<{ active: boolean; startX: number; startY: number; originX: number; originY: number }>({
     active: false,
@@ -231,17 +239,44 @@ export default function TimerPage() {
     }, 320);
   };
 
-  const grantNoctoForCompletedWork = useCallback((workedSec: number) => {
-    const earned = Math.floor(Math.max(0, workedSec) / 3600) * NOCTO_PER_HOUR;
-    setSessionWorkSeconds(0);
-    if (earned <= 0) return;
+  // 60分経過ごとの未受取ノクトを蓄積し、画面中央ポップアップを出す
+  const accumulateNoctoByElapsedSeconds = useCallback((addedSec: number) => {
+    if (addedSec <= 0) return;
 
-    setNoctoTotal((prev) => {
-      const next = prev + earned;
-      localStorage.setItem('butler_nocto_total', String(next));
-      return next;
+    const nextProgress = noctoProgressSecondsRef.current + addedSec;
+    const units = Math.floor(nextProgress / NOCTO_UNIT_SECONDS);
+    const remainder = nextProgress % NOCTO_UNIT_SECONDS;
+
+    noctoProgressSecondsRef.current = remainder;
+    localStorage.setItem('butler_nocto_progress_seconds', String(remainder));
+
+    if (units > 0) {
+      const earned = units * NOCTO_PER_UNIT;
+      setPendingNocto((prevPending) => {
+        const nextPending = prevPending + earned;
+        localStorage.setItem('butler_nocto_pending', String(nextPending));
+        setRewardPopup({ amount: nextPending, id: Date.now() });
+        return nextPending;
+      });
+    }
+  }, []);
+
+  // 「受け取る」ボタンを押して累計へ反映
+  const handleClaimNocto = useCallback(() => {
+    setPendingNocto((prevPending) => {
+      const claimAmount = prevPending;
+      localStorage.setItem('butler_nocto_pending', '0');
+
+      if (claimAmount > 0) {
+        setNoctoTotal((prevTotal) => {
+          const nextTotal = prevTotal + claimAmount;
+          persistNoctoTotal(nextTotal);
+          return nextTotal;
+        });
+      }
+      return 0;
     });
-    setRewardPopup({ amount: earned, id: Date.now() });
+    setRewardPopup(null);
   }, []);
 
   const applyAudioSettings = useCallback((audio: HTMLAudioElement, vol: number, muted: boolean) => {
@@ -318,7 +353,18 @@ export default function TimerPage() {
       setAllImpressions(loadSafe('butler_all_schedule_impressions'));
       setAllRatings(loadSafe('butler_all_schedule_ratings'));
       setAllTodos(loadSafe('butler_all_schedule_todos'));
-      setNoctoTotal(Number(localStorage.getItem('butler_nocto_total') || '0') || 0);
+
+      const savedTotal = Number(localStorage.getItem('butler_nocto_total') || '0') || 0;
+      const savedPending = Number(localStorage.getItem('butler_nocto_pending') || '0') || 0;
+      const savedProgressSec = Number(localStorage.getItem('butler_nocto_progress_seconds') || '0') || 0;
+
+      setNoctoTotal(savedTotal);
+      setPendingNocto(savedPending);
+      noctoProgressSecondsRef.current = Math.max(0, savedProgressSec);
+
+      if (savedPending > 0) {
+        setRewardPopup({ amount: savedPending, id: Date.now() });
+      }
     } catch (e) {
       console.error('データ復元エラー:', e);
     }
@@ -350,7 +396,6 @@ export default function TimerPage() {
   useEffect(() => {
     setIsRunning(false);
     setIsBreak(false);
-    setSessionWorkSeconds(0);
     setTimeLeft(getActiveWorkSeconds(currentMode, customWorkMinutes));
   }, [currentMode, customWorkMinutes]);
 
@@ -439,7 +484,6 @@ export default function TimerPage() {
         });
 
         if (!isBreak) {
-          setSessionWorkSeconds((prev) => prev + 1);
           const curTodayStr = getTodayStr();
           const curLife = Number(localStorage.getItem('butler_lifetime_seconds') || '0');
           localStorage.setItem('butler_lifetime_seconds', String(curLife + 1));
@@ -462,6 +506,8 @@ export default function TimerPage() {
             localStorage.setItem('butler_all_activity_detail_logs', JSON.stringify(nextAllLogs));
             return nextAllLogs;
           });
+
+          accumulateNoctoByElapsedSeconds(1);
         }
       }, 1000);
     } else if (timeLeft === 0 && isRunning) {
@@ -475,7 +521,6 @@ export default function TimerPage() {
         if (currentMode === 'custom') setCustomWorkMinutes(restoredMin);
         setTimeLeft(getActiveWorkSeconds(currentMode, restoredMin));
       } else {
-        grantNoctoForCompletedWork(sessionWorkSeconds);
         if (breakSec !== null && breakSec > 0) {
           setIsBreak(true);
           setTimeLeft(breakSec);
@@ -494,8 +539,7 @@ export default function TimerPage() {
     customWorkMinutes,
     lastWorkMinutes,
     selectedActivity,
-    sessionWorkSeconds,
-    grantNoctoForCompletedWork,
+    accumulateNoctoByElapsedSeconds,
   ]);
 
   const formatTime = (seconds: number) => `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
@@ -512,9 +556,6 @@ export default function TimerPage() {
     if (!isRunning && !isBreak && currentMode === 'custom') {
       setLastWorkMinutes(customWorkMinutes);
     }
-    if (!isRunning && !isBreak) {
-      setSessionWorkSeconds(0);
-    }
     setIsFadingToBlack(true);
     setTimeout(() => {
       setIsRunning((prev) => !prev);
@@ -526,14 +567,12 @@ export default function TimerPage() {
   };
 
   const handleReset = () => {
-    const workedBeforeReset = !isBreak ? sessionWorkSeconds : 0;
     const nextWorkMinutes = currentMode === 'custom' && !isBreak ? customWorkMinutes : lastWorkMinutes;
     if (currentMode === 'custom' && !isBreak) {
       setLastWorkMinutes(customWorkMinutes);
     }
     setIsFadingToBlack(true);
     setTimeout(() => {
-      grantNoctoForCompletedWork(workedBeforeReset);
       setIsRunning(false);
       setIsBreak(false);
       setSlideProgress(0);
@@ -768,6 +807,8 @@ export default function TimerPage() {
         todos: localStorage.getItem('butler_all_schedule_todos'),
         lifetime: localStorage.getItem('butler_lifetime_seconds'),
         nocto: localStorage.getItem('butler_nocto_total'),
+        noctoPending: localStorage.getItem('butler_nocto_pending'),
+        noctoProgressSeconds: localStorage.getItem('butler_nocto_progress_seconds'),
       };
       const blob = new Blob([JSON.stringify(backupData, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
@@ -796,7 +837,9 @@ export default function TimerPage() {
         if (data.ratings) localStorage.setItem('butler_all_schedule_ratings', data.ratings);
         if (data.todos) localStorage.setItem('butler_all_schedule_todos', data.todos);
         if (data.lifetime) localStorage.setItem('butler_lifetime_seconds', data.lifetime);
-        if (data.nocto) localStorage.setItem('butler_nocto_total', data.nocto);
+        if (data.nocto) persistNoctoTotal(Number(data.nocto) || 0);
+        if (data.noctoPending) localStorage.setItem('butler_nocto_pending', data.noctoPending);
+        if (data.noctoProgressSeconds) localStorage.setItem('butler_nocto_progress_seconds', data.noctoProgressSeconds);
 
         setAllActivitySeconds(data.seconds ? JSON.parse(data.seconds) : {});
         setAllActivityLogs(data.logs ? JSON.parse(data.logs) : {});
@@ -805,6 +848,8 @@ export default function TimerPage() {
         setAllRatings(data.ratings ? JSON.parse(data.ratings) : {});
         setAllTodos(data.todos ? JSON.parse(data.todos) : {});
         setNoctoTotal(data.nocto ? Number(data.nocto) || 0 : 0);
+        setPendingNocto(data.noctoPending ? Number(data.noctoPending) || 0 : 0);
+        noctoProgressSecondsRef.current = data.noctoProgressSeconds ? Number(data.noctoProgressSeconds) || 0 : 0;
 
         alert('「主様の記録が完璧に復元されました！」');
       } catch (err) {
@@ -881,6 +926,7 @@ export default function TimerPage() {
       return nextAllLogs;
     });
 
+    accumulateNoctoByElapsedSeconds(addedTotalSeconds);
     alert(`${viewDateStr} の「${manualActivity}」に ${mins}分(${secs}秒) を加算いたしました。`);
   };
 
@@ -1010,20 +1056,18 @@ export default function TimerPage() {
         <div className={`fixed inset-0 bg-black z-50 pointer-events-none transition-opacity duration-350 ease-in-out ${isFadingToBlack ? 'opacity-100' : 'opacity-0'}`} />
         <div className={`fixed inset-0 bg-black z-50 pointer-events-none transition-opacity duration-400 ${isTransitioning ? 'opacity-100' : 'opacity-0'}`} />
 
-        {/* ✨ ノクト獲得演出モーダル */}
+        {/* ✨ 画面中央のノクト獲得演出モーダル（受け取るを押して累計に反映） */}
         {rewardPopup && (
           <div
             key={rewardPopup.id}
-            onClick={() => setRewardPopup(null)}
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-sm cursor-pointer"
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
           >
             <div
-              onClick={(e) => e.stopPropagation()}
-              className="relative w-full max-w-xs rounded-3xl p-6 text-center shadow-2xl backdrop-blur-md cursor-default"
+              className="relative w-full max-w-xs rounded-3xl p-6 text-center shadow-2xl backdrop-blur-md"
               style={
                 entryChoice === 'library'
-                  ? { backgroundColor: 'rgba(20, 13, 11, 0.82)', border: '1px solid rgba(230, 195, 120, 0.7)' }
-                  : { backgroundColor: 'rgba(86, 27, 36, 0.94)', border: '1px solid #BB8632' }
+                  ? { backgroundColor: 'rgba(20, 13, 11, 0.88)', border: '1px solid rgba(230, 195, 120, 0.75)' }
+                  : { backgroundColor: 'rgba(86, 27, 36, 0.96)', border: '1px solid #BB8632' }
               }
             >
               <span className="sparkle-star absolute top-4 left-6 text-lg text-[#F5D78E]" style={{ animationDelay: '0s' }}>✦</span>
@@ -1032,21 +1076,20 @@ export default function TimerPage() {
               <span className="sparkle-star absolute bottom-20 right-9 text-base text-[#F5D78E]" style={{ animationDelay: '1.05s' }}>✧</span>
 
               <div className="flex justify-center mb-3">
-                <NoctoCoinArtwork size={108} className="nocto-coin-anim" />
+                <NoctoCoinArtwork size={104} className="nocto-coin-anim" />
               </div>
 
-              <p className="text-[11px] tracking-[0.2em] text-[#E6C378] font-bold mb-1">NOCTO REWARD</p>
-              <p className="text-lg font-extrabold tracking-wider text-[#F3ECD8]">
-                {rewardPopup.amount}ノクト獲得しました
+              <p className="text-2xl font-extrabold tracking-wider text-[#E6C378] tabular-nums leading-tight">
+                ℕ {rewardPopup.amount}
               </p>
-              <p className="text-xs text-[#F3ECD8]/75 mt-1 tabular-nums">
-                累計：ℕ {noctoTotal}
+              <p className="text-base font-bold tracking-wider text-[#F3ECD8] mt-1">
+                獲得しました。
               </p>
 
               <button
                 type="button"
-                onClick={() => setRewardPopup(null)}
-                className="gothic-btn mt-4 px-5 py-1.5 rounded-xl text-xs font-bold cursor-pointer"
+                onClick={handleClaimNocto}
+                className="gothic-btn mt-5 px-6 py-2 rounded-xl text-xs font-bold cursor-pointer"
                 style={{ background: 'linear-gradient(180deg, #A46D37 0%, #8A5A2D 100%)', color: '#F3ECD8', border: '1px solid #BB8632' }}
               >
                 受け取る
