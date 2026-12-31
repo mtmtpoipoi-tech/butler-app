@@ -172,7 +172,26 @@ const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
 const BELL_HOURS = [9, 12, 15, 18, 21, 0];
 
 const NOCTO_COIN_IMAGE = '/nocto-coin.png';
-const DAILY_LOGIN_BONUS_NOCTO = 10;
+
+// 🎁 7日周期のログインボーナス設定（1〜5日目:10, 6日目:20, 7日目:30）
+const LOGIN_BONUS_DAYS = [
+  { day: 1, reward: 10 },
+  { day: 2, reward: 10 },
+  { day: 3, reward: 10 },
+  { day: 4, reward: 10 },
+  { day: 5, reward: 10 },
+  { day: 6, reward: 20 },
+  { day: 7, reward: 30 },
+];
+
+const formatDateKey = (d: Date) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+
+const parseDateKey = (key: string | null): Date | null => {
+  if (!key) return null;
+  const parts = key.split('-').map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return null;
+  return new Date(parts[0], parts[1] - 1, parts[2]);
+};
 
 function NoctoBadge({
   amount,
@@ -193,6 +212,47 @@ function NoctoBadge({
       />
       <span className={textClass}>ℕ {amount.toLocaleString()}</span>
     </span>
+  );
+}
+
+// 🩸 シーリングワックス風スタンプ（スタンプ欄にノクトを表示）
+function WaxSealStamp({
+  reward,
+  stamped,
+  isToday,
+}: {
+  reward: number;
+  stamped: boolean;
+  isToday: boolean;
+}) {
+  return (
+    <div
+      className={`relative w-[54px] h-[54px] rounded-full flex flex-col items-center justify-center transition-all ${
+        stamped
+          ? 'scale-100 opacity-100'
+          : isToday
+            ? 'opacity-80 ring-1 ring-[#E6C378]/70'
+            : 'opacity-45 grayscale-[35%]'
+      }`}
+      style={{
+        background: stamped
+          ? 'radial-gradient(circle at 32% 28%, #C93A2B 0%, #871D15 62%, #4A0D09 100%)'
+          : 'radial-gradient(circle at 35% 30%, #4A191D 0%, #240B0E 78%)',
+        boxShadow: stamped
+          ? '0 3px 10px rgba(0, 0, 0, 0.75), inset 0 1px 2px rgba(255, 190, 165, 0.45), 0 0 0 1.5px rgba(230, 195, 120, 0.55)'
+          : 'inset 0 2px 6px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(187, 134, 50, 0.35)',
+      }}
+    >
+      <img
+        src={NOCTO_COIN_IMAGE}
+        alt="ノクト"
+        className="w-5 h-5 object-contain select-none pointer-events-none"
+        style={{ filter: stamped ? 'drop-shadow(0 1px 3px rgba(0,0,0,0.65))' : 'opacity(0.65)' }}
+      />
+      <span className="text-[11px] font-extrabold text-[#FBF1CE] tabular-nums leading-none mt-0.5 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
+        {reward}
+      </span>
+    </div>
   );
 }
 
@@ -248,14 +308,9 @@ function AnalogClock({ now }: { now: Date }) {
           </radialGradient>
         </defs>
 
-        {/* 木枠ベゼル */}
         <circle cx="80" cy="80" r="77" fill="url(#woodBezelGrad)" stroke="#C6923A" strokeWidth="1.6" />
         <circle cx="80" cy="80" r="71.5" fill="none" stroke="#2D1507" strokeWidth="2.2" />
-
-        {/* アイボリー文字盤 */}
         <circle cx="80" cy="80" r="69" fill="url(#retroDialGrad)" stroke="#5A4528" strokeWidth="1.2" />
-
-        {/* 外周の分目盛りトラック */}
         <circle cx="80" cy="80" r="64.5" fill="none" stroke="#3D3122" strokeWidth="0.7" />
         <circle cx="80" cy="80" r="59.5" fill="none" stroke="#3D3122" strokeWidth="0.6" />
 
@@ -281,7 +336,6 @@ function AnalogClock({ now }: { now: Date }) {
           );
         })}
 
-        {/* 1〜12のレトロ数字 */}
         {RETRO_NUMBERS.map(({ label, angle }) => {
           const rad = ((angle - 90) * Math.PI) / 180;
           const radius = 48.5;
@@ -304,7 +358,6 @@ function AnalogClock({ now }: { now: Date }) {
           );
         })}
 
-        {/* ゼンマイ穴風の二重丸（4時・8時方向） */}
         <g>
           <circle cx="57" cy="96.5" r="3.4" fill="url(#brassHoleGrad)" stroke="#3B2B16" strokeWidth="0.9" />
           <circle cx="57" cy="96.5" r="1.2" fill="#2A1D0E" />
@@ -312,7 +365,6 @@ function AnalogClock({ now }: { now: Date }) {
           <circle cx="103" cy="96.5" r="1.2" fill="#2A1D0E" />
         </g>
 
-        {/* 中央上部の筆記体ロゴ風装飾 */}
         <text
           x="80"
           y="58.5"
@@ -336,7 +388,6 @@ function AnalogClock({ now }: { now: Date }) {
           COUNTRY TIME
         </text>
 
-        {/* 時針（装飾スペード/ブレゲ風） */}
         <g transform={`rotate(${hourAngle} 80 80)`}>
           <path
             d="M78.1 88 L78.6 54.5 C76.4 53.3 75.8 50.2 77.6 47.8 C78.8 46.2 79.5 44.5 80 42.5 C80.5 44.5 81.2 46.2 82.4 47.8 C84.2 50.2 83.6 53.3 81.4 54.5 L81.9 88 Z"
@@ -348,7 +399,6 @@ function AnalogClock({ now }: { now: Date }) {
           <circle cx="80" cy="50.5" r="1.4" fill="#EFE3BE" />
         </g>
 
-        {/* 分針（細身の装飾針） */}
         <g transform={`rotate(${minuteAngle} 80 80)`}>
           <path
             d="M78.7 91 L79.1 33.5 C77.3 32.3 77.1 29.8 78.6 27.6 C79.4 26.4 79.8 25 80 23.2 C80.2 25 80.6 26.4 81.4 27.6 C82.9 29.8 82.7 32.3 80.9 33.5 L81.3 91 Z"
@@ -360,13 +410,11 @@ function AnalogClock({ now }: { now: Date }) {
           <circle cx="80" cy="30.6" r="1.15" fill="#EFE3BE" />
         </g>
 
-        {/* 秒針 */}
         <g transform={`rotate(${secondAngle} 80 80)`}>
           <line x1="80" y1="94" x2="80" y2="21" stroke="#8C2626" strokeWidth="0.95" strokeLinecap="round" />
           <circle cx="80" cy="88" r="2.2" fill="#8C2626" />
         </g>
 
-        {/* 中心ナット */}
         <circle cx="80" cy="80" r="4.6" fill="#2A241E" stroke="#C6923A" strokeWidth="1" />
         <circle cx="80" cy="80" r="1.8" fill="#E6C378" />
       </svg>
@@ -691,7 +739,10 @@ export default function Home() {
   const [isShopOpen, setIsShopOpen] = useState<boolean>(false);
   const [purchasedPeerages, setPurchasedPeerages] = useState<string[]>([]);
 
-  // 🎁 ログインボーナス獲得通知
+  // 🎁 ログインボーナス（7日周期スタンプカード＋獲得通知）
+  const [loginStreakDay, setLoginStreakDay] = useState<number>(1);
+  const [claimedTodayBonus, setClaimedTodayBonus] = useState<number>(10);
+  const [showStampCardModal, setShowStampCardModal] = useState<boolean>(false);
   const [showLoginBonusToast, setShowLoginBonusToast] = useState<boolean>(false);
   const [isLoginBonusVisible, setIsLoginBonusVisible] = useState<boolean>(false);
 
@@ -715,24 +766,47 @@ export default function Home() {
     };
   }, [showNameModal]);
 
-  // 🎁 1日1回 ログインボーナス（10ノクト）付与
+  // 🎁 7日周期の連続ログインボーナス付与＆スタンプカード表示
   useEffect(() => {
     if (showNameModal) return;
 
     const now = new Date();
-    const todayKey = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
-    const lastBonusDate = localStorage.getItem('butler_last_login_bonus_date');
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const todayKey = formatDateKey(todayStart);
+    const lastBonusDateStr = localStorage.getItem('butler_last_login_bonus_date');
+    const savedStreakRaw = Number(localStorage.getItem('butler_login_streak_day') || '0');
 
-    if (lastBonusDate === todayKey) return;
+    if (lastBonusDateStr === todayKey) {
+      const currentDay = savedStreakRaw >= 1 && savedStreakRaw <= 7 ? savedStreakRaw : 1;
+      setLoginStreakDay(currentDay);
+      setClaimedTodayBonus(LOGIN_BONUS_DAYS[currentDay - 1].reward);
+      return;
+    }
 
+    const lastDate = parseDateKey(lastBonusDateStr);
+    let nextDay = 1;
+    if (lastDate) {
+      const diffDays = Math.round((todayStart.getTime() - lastDate.getTime()) / (1000 * 60 * 60 * 24));
+      if (diffDays === 1) {
+        nextDay = savedStreakRaw >= 7 ? 1 : Math.max(1, savedStreakRaw + 1);
+      }
+    }
+
+    const reward = LOGIN_BONUS_DAYS[nextDay - 1].reward;
     const currentRaw = localStorage.getItem('butler_nocto_total');
     const currentTotal = currentRaw && !isNaN(Number(currentRaw)) ? Number(currentRaw) : 0;
-    const nextTotal = currentTotal + DAILY_LOGIN_BONUS_NOCTO;
+    const nextTotal = currentTotal + reward;
 
     localStorage.setItem('butler_last_login_bonus_date', todayKey);
+    localStorage.setItem('butler_login_streak_day', String(nextDay));
     localStorage.setItem('butler_nocto_total', String(nextTotal));
+
+    setLoginStreakDay(nextDay);
+    setClaimedTodayBonus(reward);
     setNoctoTotal(nextTotal);
     window.dispatchEvent(new CustomEvent('butler-nocto-updated', { detail: { total: nextTotal } }));
+
+    setShowStampCardModal(true);
 
     setShowLoginBonusToast(true);
     const showTimer = setTimeout(() => setIsLoginBonusVisible(true), 60);
@@ -1343,6 +1417,12 @@ export default function Home() {
           border-radius: 4px;
         }
 
+        .stamp-day-label {
+          font-family: 'Cinzel', Georgia, serif;
+          font-style: italic;
+          letter-spacing: 0.06em;
+        }
+
         @keyframes popUp {
           0% { opacity: 0; transform: translateY(8px) scale(0.98); }
           100% { opacity: 1; transform: translateY(0) scale(1); }
@@ -1379,14 +1459,14 @@ export default function Home() {
                 style={{ filter: 'drop-shadow(0 0 8px rgba(230, 195, 120, 0.7))' }}
               />
               <div className="leading-tight">
-                <p className="text-[10px] tracking-widest text-[#BB8632] font-bold">ログインボーナス獲得</p>
-                <p className="text-sm font-extrabold text-[#E6C378] tabular-nums">+ℕ {DAILY_LOGIN_BONUS_NOCTO}</p>
+                <p className="text-[10px] tracking-widest text-[#BB8632] font-bold">ログインボーナス獲得（{loginStreakDay}日目）</p>
+                <p className="text-sm font-extrabold text-[#E6C378] tabular-nums">+ℕ {claimedTodayBonus}</p>
               </div>
             </div>
           </div>
         )}
 
-        {/* 左上 爵位バッジ（上にノクトを下に縦並び・ノクトタップでショップ） */}
+        {/* 左上 爵位バッジ（上にノクトを下に縦並び・スタンプカード確認ボタンも併設） */}
         <div onClick={(e) => e.stopPropagation()} className="fixed top-3 left-3 z-20 flex flex-col items-start gap-1.5 cursor-default">
           <button
             onClick={() => setIsPeerageModalOpen(true)}
@@ -1407,6 +1487,14 @@ export default function Home() {
           >
             <NoctoBadge amount={noctoTotal} />
           </button>
+
+          <button
+            type="button"
+            onClick={() => setShowStampCardModal(true)}
+            className="px-2.5 py-1 rounded-lg bg-[#2B0C12]/90 hover:bg-[#3B1218] border border-[#BB8632]/70 hover:border-[#E6C378] shadow-lg text-[10px] font-bold text-[#F3ECD8] transition cursor-pointer"
+          >
+            🎟️ スタンプ帳（{loginStreakDay}/7）
+          </button>
         </div>
 
         {/* 右上 設定ボタン */}
@@ -1415,6 +1503,99 @@ export default function Home() {
             <span>⚙️ 設定</span>
           </button>
         </div>
+
+        {/* 🎟️ 7日周期ログインボーナス スタンプカードモーダル */}
+        {showStampCardModal && (
+          <div
+            onClick={(e) => {
+              e.stopPropagation();
+              setShowStampCardModal(false);
+            }}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md cursor-pointer"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md cursor-default"
+            >
+              <BaroqueFrame
+                className="w-full rounded-xl"
+                innerClassName="p-5 sm:p-6 text-[#F3ECD8]"
+                bgStyle={{
+                  background: 'radial-gradient(circle at 50% 10%, #241528 0%, #0D0B14 78%)',
+                }}
+                cornerSize={24}
+              >
+                <div className="text-center mb-4">
+                  <p className="text-xs tracking-[0.35em] text-[#E6C378] mb-1">連 続 ロ グ イ ン</p>
+                  <h2 className="text-xl sm:text-2xl font-bold tracking-widest text-[#FBF2D5] drop-shadow-[0_2px_8px_rgba(230,195,120,0.35)]">
+                    特別ログインボーナス
+                  </h2>
+                  <p className="text-[11px] text-[#E6C378]/85 mt-1">
+                    7日周期で更新・本日（{loginStreakDay}日目）は +{claimedTodayBonus} ノクト獲得
+                  </p>
+                </div>
+
+                {/* 上段4つ（day1〜day4） */}
+                <div className="grid grid-cols-4 gap-2 sm:gap-2.5 mb-3">
+                  {LOGIN_BONUS_DAYS.slice(0, 4).map((item) => {
+                    const stamped = item.day <= loginStreakDay;
+                    const isToday = item.day === loginStreakDay;
+                    return (
+                      <div key={item.day} className="flex flex-col items-center">
+                        <span className="stamp-day-label text-xs text-[#F3ECD8] mb-1">day{item.day}</span>
+                        <div className="w-full aspect-square rounded-md border border-[#E6C378]/65 bg-[#09080F]/90 flex items-center justify-center p-1 shadow-inner">
+                          <WaxSealStamp reward={item.reward} stamped={stamped} isToday={isToday} />
+                        </div>
+                        <div
+                          className="mt-1.5 w-full py-0.5 px-1 rounded-sm border border-[#B89D32]/75 bg-[#121109] flex items-center justify-center gap-1"
+                        >
+                          <img src={NOCTO_COIN_IMAGE} alt="" className="w-3.5 h-3.5 object-contain shrink-0" />
+                          <span className="text-xs font-extrabold text-[#E8D246] tabular-nums leading-none">
+                            {item.reward}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* 下段3つ（day5〜day7） */}
+                <div className="grid grid-cols-3 gap-2.5 sm:gap-3 px-4 sm:px-6 mb-5">
+                  {LOGIN_BONUS_DAYS.slice(4, 7).map((item) => {
+                    const stamped = item.day <= loginStreakDay;
+                    const isToday = item.day === loginStreakDay;
+                    return (
+                      <div key={item.day} className="flex flex-col items-center">
+                        <span className="stamp-day-label text-xs text-[#F3ECD8] mb-1">day{item.day}</span>
+                        <div className="w-full aspect-square rounded-md border border-[#E6C378]/65 bg-[#09080F]/90 flex items-center justify-center p-1 shadow-inner">
+                          <WaxSealStamp reward={item.reward} stamped={stamped} isToday={isToday} />
+                        </div>
+                        <div
+                          className="mt-1.5 w-full py-0.5 px-1 rounded-sm border border-[#B89D32]/75 bg-[#121109] flex items-center justify-center gap-1"
+                        >
+                          <img src={NOCTO_COIN_IMAGE} alt="" className="w-3.5 h-3.5 object-contain shrink-0" />
+                          <span className="text-xs font-extrabold text-[#E8D246] tabular-nums leading-none">
+                            {item.reward}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="flex justify-center">
+                  <button
+                    type="button"
+                    onClick={() => setShowStampCardModal(false)}
+                    className="px-6 py-2 rounded-lg bg-[#BB8632] text-[#2B0C12] font-bold text-xs hover:bg-[#D49E4B] transition shadow-lg cursor-pointer"
+                  >
+                    受け取って閉じる
+                  </button>
+                </div>
+              </BaroqueFrame>
+            </div>
+          </div>
+        )}
 
         {/* 🛍️ ショップモーダル */}
         {isShopOpen && (
@@ -1684,7 +1865,6 @@ export default function Home() {
             </div>
           </div>
 
-          {/* ローカルレコード再生バー */}
           {isPlayingRecord && (
             <div className="w-full max-w-xs mt-1.5 px-3 py-1 rounded border border-[#BB8632] flex items-center justify-between text-xs text-[#F3ECD8] shadow-lg" style={{ backgroundColor: 'rgba(59, 18, 24, 0.92)' }}>
               <span>🎵 再生中: {currentTrack} (Loop)</span>
@@ -1692,7 +1872,6 @@ export default function Home() {
             </div>
           )}
 
-          {/* YouTube / Spotify 画面内プレイヤー */}
           {embeddedMedia && (
             <div className="w-full max-w-xs mt-2 rounded-lg border border-[#BB8632] overflow-hidden shadow-xl" style={{ backgroundColor: 'rgba(43, 12, 18, 0.94)' }}>
               <div className="px-3 py-1 flex items-center justify-between border-b border-[#BB8632]/40 text-[11px]">
@@ -1729,7 +1908,6 @@ export default function Home() {
 
         {/* 🌹 会話エリア（中央付近：挨拶は5秒でフワッと消え、何もない空間のタップで会話が開く） */}
         <div className="relative z-10 w-full max-w-sm sm:max-w-md my-auto py-2 flex flex-col items-center justify-center px-1">
-          {/* ① 5秒後にフワッと消える初期挨拶カード */}
           {isGreetingMounted && !isChatActive && (
             <div
               className={`w-full greeting-fade pointer-events-none ${
@@ -1748,7 +1926,6 @@ export default function Home() {
             </div>
           )}
 
-          {/* ② 何もない空間をタッチした後に現れる会話吹き出し */}
           {isChatActive && (
             <div
               onClick={(e) => e.stopPropagation()}
@@ -1817,7 +1994,6 @@ export default function Home() {
             bgStyle={{ backgroundColor: 'rgba(59, 18, 24, 0.92)' }}
             cornerSize={20}
           >
-            {/* 📚 書斎 */}
             <a href="/timer" onClick={(e) => handleNavigate(e, '/timer')} className="flex flex-col items-center group cursor-pointer">
               <div className="gothic-dock-item w-11 h-11 sm:w-12 sm:h-12 rounded-full overflow-hidden border-2 flex items-center justify-center bg-[#2B0C12]" style={{ borderColor: '#BB8632' }}>
                 <img src="/icon-timer.jpg" alt="書斎" className="w-full h-full object-cover" />
@@ -1825,7 +2001,6 @@ export default function Home() {
               <span className="text-[10px] mt-1 text-[#F3ECD8] group-hover:text-[#BB8632] transition">書斎</span>
             </a>
 
-            {/* ⏰ アラーム */}
             <a href="/alarm" onClick={(e) => handleNavigate(e, '/alarm')} className="flex flex-col items-center group cursor-pointer">
               <div className="gothic-dock-item w-11 h-11 sm:w-12 sm:h-12 rounded-full overflow-hidden border-2 flex items-center justify-center bg-[#2B0C12]" style={{ borderColor: '#BB8632' }}>
                 <img src="/icon-alarm.jpg" alt="アラーム" className="w-full h-full object-cover" />
@@ -1833,7 +2008,6 @@ export default function Home() {
               <span className="text-[10px] mt-1 text-[#F3ECD8] group-hover:text-[#BB8632] transition">アラーム</span>
             </a>
 
-            {/* 📖 日記帳 */}
             <a href="/journal" onClick={(e) => handleNavigate(e, '/journal')} className="flex flex-col items-center group cursor-pointer">
               <div className="gothic-dock-item w-11 h-11 sm:w-12 sm:h-12 rounded-full overflow-hidden border-2 flex items-center justify-center bg-[#2B0C12]" style={{ borderColor: '#BB8632' }}>
                 <img src="/icon-journal.jpg" alt="日記帳" className="w-full h-full object-cover" />
@@ -1841,7 +2015,6 @@ export default function Home() {
               <span className="text-[10px] mt-1 text-[#F3ECD8] group-hover:text-[#BB8632] transition">日記帳</span>
             </a>
 
-            {/* 📅 予定帳 */}
             <a href="/calendar" onClick={(e) => handleNavigate(e, '/calendar')} className="flex flex-col items-center group cursor-pointer">
               <div className="gothic-dock-item w-11 h-11 sm:w-12 sm:h-12 rounded-full overflow-hidden border-2 flex items-center justify-center bg-[#2B0C12]" style={{ borderColor: '#BB8632' }}>
                 <img src="/icon-calendar.jpg" alt="予定帳" className="w-full h-full object-cover" />
@@ -1912,7 +2085,6 @@ export default function Home() {
                 <button onClick={() => setIsRecordModalOpen(false)} className="text-xs text-[#BB8632] hover:underline cursor-pointer">閉じる ✖</button>
               </div>
 
-              {/* 音源ソース切替タブ */}
               <div className="flex gap-1.5 mb-4">
                 <button
                   type="button"
@@ -1949,7 +2121,6 @@ export default function Home() {
                 </button>
               </div>
 
-              {/* ① 邸宅の蓄音機 */}
               {recordTab === 'local' && (
                 <div className="space-y-3 my-2">
                   <button onClick={() => handlePlayRecord('Café Jazz', '/cafe-jazz.m4a')} className="w-full flex items-center justify-between p-3 rounded-xl bg-[#2B0C12] border border-[#BB8632]/40 hover:border-[#BB8632] transition text-left group cursor-pointer">
@@ -1962,7 +2133,6 @@ export default function Home() {
                 </div>
               )}
 
-              {/* ② YouTube 再生 */}
               {recordTab === 'youtube' && (
                 <div className="space-y-3 my-2">
                   <form onSubmit={handlePlayEmbeddedMedia} className="flex flex-col gap-2">
@@ -2001,7 +2171,6 @@ export default function Home() {
                 </div>
               )}
 
-              {/* ③ Spotify 再生 */}
               {recordTab === 'spotify' && (
                 <div className="space-y-3 my-2">
                   <form onSubmit={handlePlayEmbeddedMedia} className="flex flex-col gap-2">
@@ -2053,7 +2222,6 @@ export default function Home() {
                 </div>
               )}
 
-              {/* モーダル内プレビュープレイヤー */}
               {embeddedMedia && (
                 <div className="mt-4 rounded-xl overflow-hidden border border-[#BB8632]/60 bg-[#2B0C12]">
                   <iframe
