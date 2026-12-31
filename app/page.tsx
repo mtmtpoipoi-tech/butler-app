@@ -215,7 +215,7 @@ function NoctoBadge({
   );
 }
 
-// 🪙 金縁・背景同色の円内にノクトを約1.5倍サイズで表示するスタンプ枠
+// 🪙 金縁・背景同色の円内にノクト全体がギリギリ収まるスタンプ枠
 function WaxSealStamp({
   stamped,
   isToday,
@@ -225,7 +225,7 @@ function WaxSealStamp({
 }) {
   return (
     <div
-      className={`relative w-[54px] h-[54px] rounded-full overflow-hidden flex items-center justify-center transition-all ${
+      className={`relative w-[54px] h-[54px] rounded-full overflow-hidden flex items-center justify-center p-0.5 transition-all ${
         stamped
           ? 'scale-100 opacity-100'
           : isToday
@@ -242,7 +242,7 @@ function WaxSealStamp({
       <img
         src={NOCTO_COIN_IMAGE}
         alt="ノクト"
-        className="w-[81px] h-[81px] max-w-none object-contain select-none pointer-events-none"
+        className="w-full h-full object-contain select-none pointer-events-none"
         style={{ filter: stamped ? 'drop-shadow(0 1px 4px rgba(0,0,0,0.75))' : 'opacity(0.65)' }}
       />
     </div>
