@@ -215,19 +215,17 @@ function NoctoBadge({
   );
 }
 
-// 🩸 シーリングワックス風スタンプ（スタンプ欄にノクトを表示）
+// 🩸 シーリングワックス風スタンプ（赤い円と同じサイズのノクトを表示）
 function WaxSealStamp({
-  reward,
   stamped,
   isToday,
 }: {
-  reward: number;
   stamped: boolean;
   isToday: boolean;
 }) {
   return (
     <div
-      className={`relative w-[54px] h-[54px] rounded-full flex flex-col items-center justify-center transition-all ${
+      className={`relative w-[54px] h-[54px] rounded-full flex items-center justify-center transition-all ${
         stamped
           ? 'scale-100 opacity-100'
           : isToday
@@ -246,12 +244,9 @@ function WaxSealStamp({
       <img
         src={NOCTO_COIN_IMAGE}
         alt="ノクト"
-        className="w-5 h-5 object-contain select-none pointer-events-none"
-        style={{ filter: stamped ? 'drop-shadow(0 1px 3px rgba(0,0,0,0.65))' : 'opacity(0.65)' }}
+        className="w-[54px] h-[54px] rounded-full object-contain select-none pointer-events-none"
+        style={{ filter: stamped ? 'drop-shadow(0 1px 4px rgba(0,0,0,0.75))' : 'opacity(0.65)' }}
       />
-      <span className="text-[11px] font-extrabold text-[#FBF1CE] tabular-nums leading-none mt-0.5 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
-        {reward}
-      </span>
     </div>
   );
 }
@@ -766,7 +761,7 @@ export default function Home() {
     };
   }, [showNameModal]);
 
-  // 🎁 7日周期の連続ログインボーナス付与＆スタンプカード表示
+  // 🎁 7日周期の連続ログインボーナス付与＆トースト通知（スタンプ帳はノクトタップで表示）
   useEffect(() => {
     if (showNameModal) return;
 
@@ -805,8 +800,6 @@ export default function Home() {
     setClaimedTodayBonus(reward);
     setNoctoTotal(nextTotal);
     window.dispatchEvent(new CustomEvent('butler-nocto-updated', { detail: { total: nextTotal } }));
-
-    setShowStampCardModal(true);
 
     setShowLoginBonusToast(true);
     const showTimer = setTimeout(() => setIsLoginBonusVisible(true), 60);
@@ -1466,7 +1459,7 @@ export default function Home() {
           </div>
         )}
 
-        {/* 左上 爵位バッジ（上にノクトを下に縦並び・スタンプカード確認ボタンも併設） */}
+        {/* 左上 爵位バッジ（下にノクトを縦並び・ノクトタップでスタンプ帳を表示） */}
         <div onClick={(e) => e.stopPropagation()} className="fixed top-3 left-3 z-20 flex flex-col items-start gap-1.5 cursor-default">
           <button
             onClick={() => setIsPeerageModalOpen(true)}
@@ -1481,19 +1474,11 @@ export default function Home() {
 
           <button
             type="button"
-            onClick={() => setIsShopOpen(true)}
+            onClick={() => setShowStampCardModal(true)}
             className="flex items-center px-2.5 py-1 rounded-lg bg-[#2B0C12]/90 hover:bg-[#3B1218] border border-[#BB8632]/70 hover:border-[#E6C378] shadow-lg transition cursor-pointer"
-            title="タップしてショップを開く"
+            title="タップしてログインボーナススタンプを表示"
           >
             <NoctoBadge amount={noctoTotal} />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setShowStampCardModal(true)}
-            className="px-2.5 py-1 rounded-lg bg-[#2B0C12]/90 hover:bg-[#3B1218] border border-[#BB8632]/70 hover:border-[#E6C378] shadow-lg text-[10px] font-bold text-[#F3ECD8] transition cursor-pointer"
-          >
-            🎟️ スタンプ帳（{loginStreakDay}/7）
           </button>
         </div>
 
@@ -1528,7 +1513,7 @@ export default function Home() {
                 <div className="text-center mb-4">
                   <p className="text-xs tracking-[0.35em] text-[#E6C378] mb-1">連 続 ロ グ イ ン</p>
                   <h2 className="text-xl sm:text-2xl font-bold tracking-widest text-[#FBF2D5] drop-shadow-[0_2px_8px_rgba(230,195,120,0.35)]">
-                    特別ログインボーナス
+                    ログインボーナス
                   </h2>
                   <p className="text-[11px] text-[#E6C378]/85 mt-1">
                     7日周期で更新・本日（{loginStreakDay}日目）は +{claimedTodayBonus} ノクト獲得
@@ -1544,12 +1529,9 @@ export default function Home() {
                       <div key={item.day} className="flex flex-col items-center">
                         <span className="stamp-day-label text-xs text-[#F3ECD8] mb-1">day{item.day}</span>
                         <div className="w-full aspect-square rounded-md border border-[#E6C378]/65 bg-[#09080F]/90 flex items-center justify-center p-1 shadow-inner">
-                          <WaxSealStamp reward={item.reward} stamped={stamped} isToday={isToday} />
+                          <WaxSealStamp stamped={stamped} isToday={isToday} />
                         </div>
-                        <div
-                          className="mt-1.5 w-full py-0.5 px-1 rounded-sm border border-[#B89D32]/75 bg-[#121109] flex items-center justify-center gap-1"
-                        >
-                          <img src={NOCTO_COIN_IMAGE} alt="" className="w-3.5 h-3.5 object-contain shrink-0" />
+                        <div className="mt-1.5 w-full py-0.5 px-1 rounded-sm border border-[#B89D32]/75 bg-[#121109] flex items-center justify-center">
                           <span className="text-xs font-extrabold text-[#E8D246] tabular-nums leading-none">
                             {item.reward}
                           </span>
@@ -1568,12 +1550,9 @@ export default function Home() {
                       <div key={item.day} className="flex flex-col items-center">
                         <span className="stamp-day-label text-xs text-[#F3ECD8] mb-1">day{item.day}</span>
                         <div className="w-full aspect-square rounded-md border border-[#E6C378]/65 bg-[#09080F]/90 flex items-center justify-center p-1 shadow-inner">
-                          <WaxSealStamp reward={item.reward} stamped={stamped} isToday={isToday} />
+                          <WaxSealStamp stamped={stamped} isToday={isToday} />
                         </div>
-                        <div
-                          className="mt-1.5 w-full py-0.5 px-1 rounded-sm border border-[#B89D32]/75 bg-[#121109] flex items-center justify-center gap-1"
-                        >
-                          <img src={NOCTO_COIN_IMAGE} alt="" className="w-3.5 h-3.5 object-contain shrink-0" />
+                        <div className="mt-1.5 w-full py-0.5 px-1 rounded-sm border border-[#B89D32]/75 bg-[#121109] flex items-center justify-center">
                           <span className="text-xs font-extrabold text-[#E8D246] tabular-nums leading-none">
                             {item.reward}
                           </span>
@@ -1583,13 +1562,23 @@ export default function Home() {
                   })}
                 </div>
 
-                <div className="flex justify-center">
+                <div className="flex justify-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowStampCardModal(false);
+                      setIsShopOpen(true);
+                    }}
+                    className="px-4 py-2 rounded-lg bg-[#2B0C12] text-[#F3ECD8] border border-[#BB8632]/70 font-bold text-xs hover:bg-[#3B1218] transition cursor-pointer"
+                  >
+                    ショップへ
+                  </button>
                   <button
                     type="button"
                     onClick={() => setShowStampCardModal(false)}
                     className="px-6 py-2 rounded-lg bg-[#BB8632] text-[#2B0C12] font-bold text-xs hover:bg-[#D49E4B] transition shadow-lg cursor-pointer"
                   >
-                    受け取って閉じる
+                    閉じる
                   </button>
                 </div>
               </BaroqueFrame>
