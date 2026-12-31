@@ -215,7 +215,7 @@ function NoctoBadge({
   );
 }
 
-// 🩸 シーリングワックス風スタンプ（赤い円と同じサイズのノクトを表示）
+// 🪙 金縁・背景同色の円内にノクトを約1.5倍サイズで表示するスタンプ枠
 function WaxSealStamp({
   stamped,
   isToday,
@@ -225,7 +225,7 @@ function WaxSealStamp({
 }) {
   return (
     <div
-      className={`relative w-[54px] h-[54px] rounded-full flex items-center justify-center transition-all ${
+      className={`relative w-[54px] h-[54px] rounded-full overflow-hidden flex items-center justify-center transition-all ${
         stamped
           ? 'scale-100 opacity-100'
           : isToday
@@ -233,18 +233,16 @@ function WaxSealStamp({
             : 'opacity-45 grayscale-[35%]'
       }`}
       style={{
-        background: stamped
-          ? 'radial-gradient(circle at 32% 28%, #C93A2B 0%, #871D15 62%, #4A0D09 100%)'
-          : 'radial-gradient(circle at 35% 30%, #4A191D 0%, #240B0E 78%)',
+        backgroundColor: '#09080F',
         boxShadow: stamped
-          ? '0 3px 10px rgba(0, 0, 0, 0.75), inset 0 1px 2px rgba(255, 190, 165, 0.45), 0 0 0 1.5px rgba(230, 195, 120, 0.55)'
-          : 'inset 0 2px 6px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(187, 134, 50, 0.35)',
+          ? 'inset 0 2px 6px rgba(0, 0, 0, 0.8), 0 0 0 1.5px #E6C378'
+          : 'inset 0 2px 6px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(187, 134, 50, 0.65)',
       }}
     >
       <img
         src={NOCTO_COIN_IMAGE}
         alt="ノクト"
-        className="w-[54px] h-[54px] rounded-full object-contain select-none pointer-events-none"
+        className="w-[81px] h-[81px] max-w-none object-contain select-none pointer-events-none"
         style={{ filter: stamped ? 'drop-shadow(0 1px 4px rgba(0,0,0,0.75))' : 'opacity(0.65)' }}
       />
     </div>
